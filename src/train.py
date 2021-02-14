@@ -1,0 +1,130 @@
+import os
+import random
+import numpy as np
+import torch
+import torch.nn as nn
+from config import config as cfg
+from meta_learning.model import MetaFeatureSelection
+from trainer.utils import DatasetShell
+from meta_learning.utils import DataLoaderSampler
+from torch.utils.data import DataLoader
+from dataloaders import SelectedDataset
+from verify.verify import verification, ntimes_verification, ntimes_verification_shuffle
+from util.utils import append_to_txt
+import argparse
+import ruamel.yaml as yaml
+
+device = None
+train_set = None
+test_set = None
+
+
+def init_sys():
+    global device
+    if cfg.sys.device == 'auto':
+        if torch.cuda.is_available():
+            device = torch.device('cuda')
+        else:
+            device = torch.device('cpu')
+    else:
+        device = torch.device(cfg.sys.device)
+
+    random.seed(cfg.sys.seed)
+    np.random.seed(cfg.sys.seed)
+    torch.manual_seed(cfg.sys.seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+
+def load_dataset(dataset: str):
+    if dataset == 'Forest':
+        from dataloaders.forest import Forest
+        return Forest
+    elif dataset == 'P53':
+        from dataloaders.p53 import P53
+        return P53
+    elif dataset == 'QASR':
+        from dataloaders.qsar import QSAR
+        return QSAR
+    elif dataset == 'Gisette':
+        from dataloaders.gisette import Gisette
+        return Gisette
+    else:
+        raise FileNotFoundError(f'No dataset named {dataset}')
+
+
+def train_for_test(selected_ids, iter=1, max_epoch=500):
+    test_train_dataset = SelectedDataset(train_set, select_ids=selected_ids)
+    test_test_dataset = SelectedDataset(test_set, select_ids=selected_ids)
+    res = ntimes_verification(iter, test_train_dataset, test_test_dataset,
+                              tuple(cfg.model.test_FCN_layers), 1024, max_epoch)
+    return res
+
+
+def callback(model: MetaFeatureSelection, _callback_i):
+    if _callback_i % cfg.callback.wait == 0:
+        print(model.get_prob())
+        k_res = train_for_test(model.select(model.k), max_epoch=1000)
+        print(_callback_i, k_res)
+        return k_res
+    return {}
+
+
+def main():
+    init_sys()
+    dataset = load_dataset(cfg.dataset)
+    global train_set, test_set
+
+    train_set, test_set = dataset('train'), dataset('valid')
+    train_set = DatasetShell(train_set).shuffle()
+    train_loader, eval_loader = DataLoader(train_set, batch_size=cfg.model.sample_batch_size, shuffle=True), \
+                                DataLoader(test_set, batch_size=cfg.model.sample_batch_size, shuffle=True)
+    train_sampler, eval_sampler = DataLoaderSampler(train_loader, device=device), \
+                                  DataLoaderSampler(eval_loader, device=device)
+    loss_fn = nn.CrossEntropyLoss(reduction='none')
+    if not os.path.exists(cfg.model.save_path):
+        os.makedirs(cfg.model.save_path)
+
+    model = MetaFeatureSelection(embedding_dims=cfg.model.embedding_dims,
+                                 meta_dims=cfg.model.meta_dims, k=cfg.model.select_k,
+                                 train_loader=train_loader, eval_loader=eval_loader,
+                                 weight_step_lr=cfg.model.weight_step_lr,
+                                 feature_step_lr=cfg.model.feature_step_lr,
+                                 weight_early_stop_patience=cfg.model.weight_early_stop_patience,
+                                 feature_early_stop_patience=cfg.model.feature_early_stop_patience,
+                                 weight_early_stop_filter=cfg.model.weight_early_stop_filter,
+                                 feature_early_stop_filter=cfg.model.feature_early_stop_filter,
+                                 device=device, LOG_DIR=cfg.model.save_path, filter_dims=None,
+                                 is_callback=cfg.callback.is_callback)
+
+    for i in range(cfg.model.max_iter):
+        model.weight_step(max_iter=cfg.model.weight_max_iter,
+                          subset_iter=cfg.model.weight_subset_iter,
+                          check_iter_decay=1, remain_best=True)
+        model.feat_step(max_iter=cfg.model.feat_max_iter, subsets_batch_size=512, batch_iter=3,
+                        callback=callback, remain_best=True)
+        model.save(f'step_{i}.tmp')
+    model.save('model.pth')
+
+    with open(os.path.join(cfg.model.save_path, 'result.yaml'), 'w') as f:
+        yaml.dump({
+            'sorted': [int(i) for i in model.select(cfg.model.embedding_dims[0])],
+            'selected': [int(i) for i in model.select(cfg.model.select_k)],
+            'prob': [float(i) for i in model.get_prob()],
+        }, f)
+    res = train_for_test(model.select(cfg.model.select_k), iter=30, max_epoch=10000)
+    with open(os.path.join(cfg.model.save_path, 'results.yaml'), 'w') as f:
+        yaml.dump({
+            'sorted': [int(i) for i in model.select(cfg.model.embedding_dims[0])],
+            'selected': [int(i) for i in model.select(cfg.model.select_k)],
+            'prob': [float(i) for i in model.get_prob()],
+            'test_iter30_10000': {k: float(v) for k, v in res.items()},
+        }, f)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--config', type=str, default='../model/forest.yaml')
+    args = parser.parse_args()
+    cfg.load_config(args.config)
+    main()

@@ -1,0 +1,32 @@
+---
+sys:
+  seed: 2
+  device: auto
+
+dataset: P53
+
+model:
+  save_path: ../param/p53
+
+  sample_batch_size: 128
+  meta_dims: 128
+  embedding_dims: [5408, 64, 32, 2]
+  select_k: 100
+
+  weight_step_lr: 0.01
+  feature_step_lr: 0.01
+  weight_early_stop_patience: -1
+  feature_early_stop_patience: -1
+  weight_early_stop_filter: 0.6
+  feature_early_stop_filter: 0.5
+
+  max_iter: 5
+  weight_max_iter: 1000
+  weight_subset_iter: 34
+  feat_max_iter: 1500
+
+  test_FCN_layers: [100, 128, 64, 32, 2]
+
+callback:
+  wait: 100
+  is_callback: True

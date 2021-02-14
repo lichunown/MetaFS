@@ -1,0 +1,32 @@
+---
+sys:
+  seed: 1
+  device: auto
+
+dataset: Forest
+
+model:
+  save_path: ../param/forest
+
+  sample_batch_size: 128
+  meta_dims: 128
+  embedding_dims: [54, 64, 32, 7]
+  select_k: 27
+
+  weight_step_lr: 0.001
+  feature_step_lr: 0.01
+  weight_early_stop_patience: -1
+  feature_early_stop_patience: -1
+  weight_early_stop_filter: 0.6
+  feature_early_stop_filter: 0.
+
+  max_iter: 1 #15
+  weight_max_iter: 1 #100
+  weight_subset_iter: 1 # 60
+  feat_max_iter: 1 # 100
+
+  test_FCN_layers: [27, 64, 32, 7]
+
+callback:
+  wait: 100
+  is_callback: True
