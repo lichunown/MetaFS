@@ -4,9 +4,9 @@ import numpy as np
 import torch.nn.functional as F
 import os
 from typing import Optional, Type, Callable, Union
-from meta_learning.tb_log import TBWritter
-from meta_learning.metric import Metric
-from meta_learning.utils import EarlyStopping, DataLoaderSampler, ShamEarlyStop
+from util.tb_log import TBWritter
+from util.metric import Metric
+from util.utils import EarlyStopping, DataLoaderSampler
 import sys
 import math
 
@@ -76,7 +76,7 @@ class MetaLinear(nn.Module):
         self.reset_parameters()
 
     def forward(self, x, selects):
-        h = torch.sum(self.embeddings[selects], 0).reshape(1, -1)
+        h = torch.mean(self.embeddings[selects], 0).reshape(1, -1)
         _weight = torch.mm(h, self.weight).reshape(self._in_dim, self._out_dim)
         return torch.mm(x, _weight) + self.bias
 
@@ -125,9 +125,9 @@ class MetaEstimator(nn.Module):
         return self._loss(x, y), x
 
 
-class MetaFeatureModel(nn.Module):
+class MetaFS(nn.Module):
     def __init__(self, dims, meta_dims, loss_fn=nn.CrossEntropyLoss):
-        super(MetaFeatureModel, self).__init__()
+        super(MetaFS, self).__init__()
         self.estimator = MetaEstimator(dims, meta_dims, loss_fn)
         self.score = nn.Parameter(torch.zeros(dims[0]), requires_grad=True)
 
@@ -157,14 +157,14 @@ class MetaFeatureModel(nn.Module):
         return select_dims_sample
 
 
-class MetaFeatureSelection(object):
+class FeatureSelection(object):
     def __init__(self, embedding_dims, meta_dims, k,
-                 train_loader, eval_loader,
+                 train_loader, valid_loader,
                  weight_step_lr=0.001, feature_step_lr=0.01,
                  weight_early_stop_patience=-1, feature_early_stop_patience=-1,
                  weight_early_stop_filter=0, feature_early_stop_filter=0,
-                 device=None, LOG_DIR='log/', loss_fn=nn.CrossEntropyLoss, is_callback=True, filter_dims=None):
-        super(MetaFeatureSelection, self).__init__()
+                 device=None, LOG_DIR='log/', loss_fn=nn.CrossEntropyLoss, is_callback=True):
+        super(FeatureSelection, self).__init__()
 
         if device is None:
             if torch.cuda.is_available():
@@ -173,27 +173,24 @@ class MetaFeatureSelection(object):
                 device = torch.device('cpu')
         self.device = device
 
-        self.model = MetaFeatureModel(embedding_dims, meta_dims, loss_fn).to(device)
+        self.model = MetaFS(embedding_dims, meta_dims, loss_fn).to(device)
 
         self.weight_optim = torch.optim.Adam(self.model.weight_params(), lr=weight_step_lr)
-        self.feature_optim = torch.optim.RMSprop(self.model.feat_params(), lr=feature_step_lr)
+        self.feature_optim = torch.optim.Adam(self.model.feat_params(), lr=feature_step_lr)
 
         self.train_loader = train_loader
-        self.eval_loader = eval_loader
+        self.valid_loader = valid_loader
         self.train_sampler = DataLoaderSampler(train_loader, device)
-        self.eval_sampler = DataLoaderSampler(eval_loader, device)
+        self.eval_sampler = DataLoaderSampler(valid_loader, device)
 
         self.k = k
+        self.n = embedding_dims[0]
         self.LOG_DIR = LOG_DIR
         self.log_writer = TBWritter(LOG_DIR)
         self.is_callback = is_callback
 
         self._feat_step_i = 0
         self._weight_step_i = 0
-
-        if filter_dims is None:
-            filter_dims = np.arange(embedding_dims[0])
-        self.filter_dims = filter_dims
 
         if weight_early_stop_patience is None:
             self.weight_early_stop = None
@@ -204,31 +201,26 @@ class MetaFeatureSelection(object):
             self.feature_early_stop = None
         else:
             self.feature_early_stop = EarlyStopping(self.model, feature_early_stop_patience, feature_early_stop_filter)
-        
-    def _select_xy_dim(self, x):
-        return x[:, self.filter_dims]
 
-    def evaluate(self, subset_n=1, cut=1):
+    def evaluate(self, select=None):
         metric = Metric()
-        for _ in range(max(1, self.eval_sampler.loader_length // cut)):
+        for _ in range(max(1, self.eval_sampler.loader_length)):
             x, y = self.eval_sampler.get()
-            x = self._select_xy_dim(x)
-
-            selects = self.model.sample_subsets(self.k, subset_n)
+            if select is None:
+                select = self.model.sample_subsets(self.k, 1)[0]
             with torch.no_grad():
-                loss, pred = self.model.forward(x, y, selects[0])
-                _best_loss = loss
-                _best_params = loss, pred
-                for selected in selects[1:]:
-                    loss, pred = self.model.forward(x, y, selected)
-                    if loss < _best_loss:
-                        _best_loss = loss
-                        _best_params = loss, pred
-            metric.update(*_best_params, y)
+                loss, pred = self.model.forward(x, y, select)
+            metric.update(loss, pred, y)
         self._update_metric('weight_evaluate', metric)
         return metric
 
-    def feat_step(self, max_iter=10000, subsets_batch_size=256, batch_iter=1, callback=lambda model, i: {}, remain_best=False):
+    def feat_evaluate(self):
+        P = self.get_prob().detach().cpu().numpy()
+        _sorted_idx = self.sorted_idx()
+        print('feature_p:', P[_sorted_idx[self.k - 10: self.k]], '|', P[_sorted_idx[self.k: self.k + 10]])
+        return self.evaluate(self.select(self.k))
+
+    def feat_step(self, max_iter=10000, subsets_batch_size=256, batch_iter=1, callback=lambda model, i: {}, keep_best=False):
         for i in range(max_iter):
             self._feat_step_i += 1
 
@@ -243,12 +235,11 @@ class MetaFeatureSelection(object):
             for subset_i, select in enumerate(selects):
                 for b_iter in range(batch_iter):
                     x, y = self.eval_sampler.get()
-                    x = self._select_xy_dim(x)
 
                     with torch.no_grad():
                         _loss, _pred = self.model.forward(x, y, select)
                     metric.update(_loss, _pred, y)
-                    subset_loss[subset_i] += _loss / subsets_batch_size
+                    subset_loss[subset_i] += _loss / batch_iter
 
             self.feature_optim.zero_grad()
             torch.sum(subset_loss.detach() * subset_prob).backward()
@@ -266,34 +257,37 @@ class MetaFeatureSelection(object):
                 else:
                     _es_update = None
             else:
-                _es_update = metric.loss()
+                metric = self.feat_evaluate()
+                self._update_metric('feat_evaluate', metric, i, max_iter)
+                _es_update = -1 * metric.f1()
 
-            self.feature_early_stop.update(_es_update)
+            if _es_update is not None:
+                self.feature_early_stop.update(_es_update)
             if self.feature_early_stop.is_stop:
                 print('early stoping...')
                 self.model.load_state_dict(self.feature_early_stop.best_weight)
                 break
             sys.stdout.flush()
 
-        if remain_best and self.feature_early_stop.best_weight is not None:
+        if keep_best and self.feature_early_stop.best_weight is not None:
             self.model.load_state_dict(self.feature_early_stop.best_weight)
 
-    def weight_step(self, max_iter=10000, subset_iter=1, check_iter_decay=1, remain_best=False):
-        check_iter = max(1, int(check_iter_decay * self.train_sampler.loader_length / subset_iter))
+    def weight_step(self, max_iter=10000, subset_iter=1, check_period=1, keep_best=False):
+        check_period = max(1, int(check_period * self.train_sampler.loader_length / subset_iter))
         for i in range(max_iter):
             self._weight_step_i += 1
 
             self.weight_optim.zero_grad()
             for j in range(subset_iter):
                 x, y = self.train_sampler.get()
-                x = self._select_xy_dim(x)
+
                 selected = self.model.sample_subsets(self.k, 1)[0]
                 loss, pred = self.model.forward(x, y, selected)
                 self._create_update_metric('weight', loss, pred, y, i=i, max_i=max_iter, show=(j == 0))
                 loss.backward()
             self.weight_optim.step()
 
-            if self._weight_step_i % check_iter == 0:
+            if self._weight_step_i % check_period == 0:
                 metric = self.evaluate()
                 self.weight_early_stop.update(metric.loss())
                 if self.weight_early_stop.is_stop:
@@ -304,7 +298,7 @@ class MetaFeatureSelection(object):
             if i > max_iter:
                 break
         # end iter & load best
-        if remain_best and self.weight_early_stop.best_weight is not None:
+        if keep_best and self.weight_early_stop.best_weight is not None:
             self.model.load_state_dict(self.weight_early_stop.best_weight)
 
     def save(self, name):
@@ -336,7 +330,7 @@ class MetaFeatureSelection(object):
     def sorted_idx(self):
         prob = self.model.get_prob().detach().cpu().numpy()
         sorted_prob = sorted(zip(prob, np.arange(len(prob))), key=lambda x: x[0], reverse=True)
-        _sorted_idx = self.filter_dims[[idx for prob, idx in sorted_prob]]
+        _sorted_idx = [idx for prob, idx in sorted_prob]
         return _sorted_idx
 
     def select(self, n):

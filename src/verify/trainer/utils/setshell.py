@@ -91,8 +91,8 @@ class BaseShell(Dataset):
             ```python
             >>> dataset = MNIST()
             >>> my_dataset = DatasetShell(dataset)
-            >>> train_set, test_set = my_dataset.cut(0.8)
-            >>> train_set, eval_set, test_set = my_dataset.cut(0.8, 0.9)
+            >>> train_set, valid_set = my_dataset.cut(0.8)
+            >>> train_set, eval_set, valid_set = my_dataset.cut(0.8, 0.9)
             ```
         """
         assert all([0 < p < 1 for p in cut_percents])

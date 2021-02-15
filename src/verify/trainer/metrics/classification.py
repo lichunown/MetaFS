@@ -15,17 +15,16 @@ def _to_numpy(output, target):
 
 
 class F1(BaseMetric):
-    def __init__(self, name: str = 'f1', average: str = 'weighted', zero_division: float = 0, **kwargs):
+    def __init__(self, name: str = 'f1', average: str = 'weighted', **kwargs):
         super().__init__(name)
 
         self.average = average
-        self.zero_division = zero_division
         self.kwargs = kwargs
 
     def call(self, output, target):
         output, target = _to_numpy(output, target)
         return f1_score(target, output, average=self.average,
-                        zero_division=self.zero_division, **self.kwargs)
+                        **self.kwargs)
 
 
 class Precision(BaseMetric):
