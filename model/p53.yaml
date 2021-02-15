@@ -29,4 +29,4 @@ model:
 
 callback:
   wait: 100
-  is_callback: True
+  is_callback: False

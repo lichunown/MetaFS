@@ -26,12 +26,15 @@ def dict_to_namedtuple(dic: dict):
 class Config(object):
     def __init__(self):
         self.setting = None
+        self._files = None
 
     def load_config(self, path):
         with open(path, 'r') as f:
             setting = yaml.load(f, Loader=yaml.RoundTripLoader)
-        self._setting = setting
         self.setting = dict_to_namedtuple(setting)
+
+        with open(path, 'r') as f:
+            self._files = ''.join(f.readlines())
 
     def __getattr__(self, item):
         return self.setting.__getattribute__(item)
@@ -41,7 +44,7 @@ class Config(object):
         if not os.path.exists(parent_dir):
             os.makedirs(parent_dir)
         with open(path, 'w') as f:
-            yaml.dump(self._setting, f)
+            f.write(self._files)
 
 
 config = Config()
