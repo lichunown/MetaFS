@@ -1,7 +1,7 @@
 ---
 sys:
   seed: 2
-  device: auto
+  device: "cuda:1"
 
 dataset: P53
 
