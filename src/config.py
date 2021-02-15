@@ -1,5 +1,7 @@
 import ruamel.yaml as yaml
 from collections import namedtuple
+import os
+
 
 dataset_dir = '../data'
 
@@ -28,11 +30,18 @@ class Config(object):
     def load_config(self, path):
         with open(path, 'r') as f:
             setting = yaml.load(f, Loader=yaml.RoundTripLoader)
-
+        self._setting = setting
         self.setting = dict_to_namedtuple(setting)
 
     def __getattr__(self, item):
         return self.setting.__getattribute__(item)
+    
+    def save(self, path):
+        parent_dir = os.path.split(path)[0]
+        if not os.path.exists(parent_dir):
+            os.makedirs(parent_dir)
+        with open(path, 'w') as f:
+            yaml.dump(self._setting, f)
 
 
 config = Config()

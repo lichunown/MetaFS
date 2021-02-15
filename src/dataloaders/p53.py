@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 import pickle as pk
 
 
-base_dir = os.path.join(os.path.split(__file__)[0], '../data/p53/')
+base_dir = os.path.join(os.path.split(__file__)[0], '../../data/p53/')
 
 # f = open(os.path.join(base_dir, 'K9.data'), 'r')
 # wf = open(os.path.join(base_dir, 'K9_process.data'), 'w')

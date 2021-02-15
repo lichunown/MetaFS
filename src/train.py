@@ -127,4 +127,5 @@ if __name__ == '__main__':
     parser.add_argument('--config', type=str, default='../model/forest.yaml')
     args = parser.parse_args()
     cfg.load_config(args.config)
+    cfg.save(os.path.join(cfg.model.save_path, 'config.yaml'))
     main()
