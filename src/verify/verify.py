@@ -53,7 +53,14 @@ def pack_results(result_list):
     for result in result_list:
         for k, v in result.items():
             data[k].append(v)
-    return {k: np.mean(v) for k, v in data.items()}
+
+    results = {}
+    for k, v in data.items():
+        if 'loss' in k:
+            results[k] = np.min(v)
+        else:
+            results[k] = np.max(v)
+    return results
 
 
 def ntimes_verification(n_iter, *args, **kwargs):
@@ -78,7 +85,13 @@ def ntimes_verification_shuffle(n_iter, dataset, hidden_layers, batch_size=128, 
             data[k].append(v)
         sys.stdout.flush()
 
-    return {k: np.mean(v) for k, v in data.items()}
+    results = {}
+    for k, v in data.items():
+        if 'loss' in k:
+            results[k] = np.min(v)
+        else:
+            results[k] = np.max(v)
+    return results
 
 
 def ntimes_verification_warp(n_iter, train_dataset, test_dataset, hidden_layers, batch_size):

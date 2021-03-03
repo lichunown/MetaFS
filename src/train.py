@@ -90,16 +90,21 @@ def main():
                              feature_early_stop_patience=cfg.model.feature_early_stop_patience,
                              weight_early_stop_filter=cfg.model.weight_early_stop_filter,
                              feature_early_stop_filter=cfg.model.feature_early_stop_filter,
-                             device=device, LOG_DIR=cfg.model.save_path, filter_dims=None,
+                             device=device, LOG_DIR=cfg.model.save_path, 
                              is_callback=cfg.callback.is_callback)
 
-    for i in range(cfg.model.max_iter):
+    for i in range(cfg.model.max_iter - 1):
         model.weight_step(max_iter=cfg.model.weight_max_iter,
                           subset_iter=cfg.model.weight_subset_iter,
                           check_period=1, keep_best=True)
         model.feat_step(max_iter=cfg.model.feat_max_iter, subsets_batch_size=512, batch_iter=3,
-                        callback=callback, keep_best=True)
+                        callback=callback, keep_best=False)
         model.save(f'step_{i}.tmp')
+    model.weight_step(max_iter=cfg.model.weight_max_iter,
+                      subset_iter=cfg.model.weight_subset_iter,
+                      check_period=1, keep_best=True)
+    model.feat_step(max_iter=cfg.model.end_feat_max_iter, subsets_batch_size=512, batch_iter=3,
+                    callback=callback, keep_best=True)
     model.save('model.pth')
 
     with open(os.path.join(cfg.model.save_path, 'result.yaml'), 'w') as f:
@@ -108,7 +113,7 @@ def main():
             'selected': [int(i) for i in model.select(cfg.model.select_k)],
             'prob': [float(i) for i in model.get_prob()],
         }, f)
-    res = final_test(model.select(cfg.model.select_k), iter=30, max_epoch=10000)
+    res = final_test(model.select(cfg.model.select_k), iter=40, max_epoch=10000)
     with open(os.path.join(cfg.model.save_path, 'results.yaml'), 'w') as f:
         yaml.dump({
             'sorted': [int(i) for i in model.select(cfg.model.embedding_dims[0])],

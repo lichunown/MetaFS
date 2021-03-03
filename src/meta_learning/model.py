@@ -176,7 +176,7 @@ class FeatureSelection(object):
         self.model = MetaFS(embedding_dims, meta_dims, loss_fn).to(device)
 
         self.weight_optim = torch.optim.Adam(self.model.weight_params(), lr=weight_step_lr)
-        self.feature_optim = torch.optim.Adam(self.model.feat_params(), lr=feature_step_lr)
+        self.feature_optim = torch.optim.RMSprop(self.model.feat_params(), lr=feature_step_lr)
 
         self.train_loader = train_loader
         self.valid_loader = valid_loader
@@ -266,6 +266,7 @@ class FeatureSelection(object):
             if self.feature_early_stop.is_stop:
                 print('early stoping...')
                 self.model.load_state_dict(self.feature_early_stop.best_weight)
+                self.feature_early_stop.reset()
                 break
             sys.stdout.flush()
 
@@ -293,6 +294,7 @@ class FeatureSelection(object):
                 if self.weight_early_stop.is_stop:
                     print('early stopping...')
                     self.model.load_state_dict(self.weight_early_stop.best_weight)
+                    self.weight_early_stop.reset()
                     break
                 self.save('weight.tmp')
             if i > max_iter:

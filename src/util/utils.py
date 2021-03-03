@@ -60,6 +60,11 @@ class EarlyStopping(object):
         self.weight = None
         self.filter = Filter(filter)
 
+    def reset(self):
+        self._i = 0
+        self.min_loss = None
+        self.weight = None
+        
     def update(self, loss):
         loss = self.filter.update(loss)
 
