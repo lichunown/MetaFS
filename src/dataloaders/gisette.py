@@ -32,19 +32,19 @@ class Gisette(Dataset):
             type = 'valid'
         self.type = type
         self.data = load_data(os.path.join(base_dir, f'gisette_{self.type}.data'))
-        self.labels = load_data(os.path.join(base_dir, f'gisette_{self.type}.labels'))
+        self.label = load_data(os.path.join(base_dir, f'gisette_{self.type}.labels'))
 
         if norm:
             self.data = (self.data - self.mean) / (self.std + 1e-8)
             # self.data[np.isnan(self.data)] = 0
 
-        self.labels[np.where(self.labels < 0)] = 0
+        self.label[np.where(self.label < 0)] = 0
 
         self.data = self.data.astype('float32')
-        self.labels = self.labels.astype('int64').reshape(-1)
+        self.label = self.label.astype('int64').reshape(-1)
         
     def __getitem__(self, item):
-        return self.data[item], self.labels[item]
+        return self.data[item], self.label[item]
 
     def __len__(self):
-        return len(self.labels)
+        return len(self.label)
