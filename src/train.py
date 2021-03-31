@@ -43,7 +43,7 @@ def load_dataset(dataset: str):
     elif dataset == 'P53':
         from dataloaders.p53 import P53
         return P53
-    elif dataset == 'QASR':
+    elif dataset == 'QSAR':
         from dataloaders.qsar import QSAR
         return QSAR
     elif dataset == 'Gisette':
@@ -56,7 +56,7 @@ def load_dataset(dataset: str):
 def final_test(selected_ids, iter=1, max_epoch=500):
     test_train_dataset = SelectedDataset(train_set, select_ids=selected_ids)
     test_test_dataset = SelectedDataset(valid_set, select_ids=selected_ids)
-    res = ntimes_verification(iter, test_train_dataset, test_test_dataset,
+    res = ntimes_verification_shuffle(iter, test_train_dataset, test_test_dataset,
                               tuple(cfg.model.test_FCN_layers), 1024, max_epoch)
     return res
 
@@ -93,16 +93,24 @@ def main():
                              device=device, LOG_DIR=cfg.model.save_path, 
                              is_callback=cfg.callback.is_callback)
 
+    model.weight_step(max_iter=cfg.model.first_weight_max_iter,
+                      subset_iter=cfg.model.weight_subset_iter,
+                      check_period=1, keep_best=cfg.get('model.first_weight_keep_best', False))
     for i in range(cfg.model.max_iter - 1):
-        model.weight_step(max_iter=cfg.model.weight_max_iter,
-                          subset_iter=cfg.model.weight_subset_iter,
-                          check_period=1, keep_best=True)
         model.feat_step(max_iter=cfg.model.feat_max_iter, subsets_batch_size=512, batch_iter=3,
                         callback=callback, keep_best=False)
         model.save(f'step_{i}.tmp')
-    model.weight_step(max_iter=cfg.model.weight_max_iter,
-                      subset_iter=cfg.model.weight_subset_iter,
-                      check_period=1, keep_best=True)
+        model.weight_step(max_iter=cfg.model.weight_max_iter,
+                          subset_iter=cfg.model.weight_subset_iter,
+                          check_period=1, keep_best=cfg.get('model.iter_weight_keep_best', False))
+        with open(os.path.join(cfg.model.save_path, 'tmp.yaml'), 'w') as f:
+            yaml.dump({
+                'i': i,
+                'selected': [int(i) for i in model.select(cfg.model.select_k)],
+                'prob': [float(i) for i in model.get_prob()],
+                '_best_selected': [float(i) for i in model._best_selected],
+            }, f)
+            
     model.feat_step(max_iter=cfg.model.end_feat_max_iter, subsets_batch_size=512, batch_iter=3,
                     callback=callback, keep_best=True)
     model.save('model.pth')
@@ -112,7 +120,9 @@ def main():
             'sorted': [int(i) for i in model.select(cfg.model.embedding_dims[0])],
             'selected': [int(i) for i in model.select(cfg.model.select_k)],
             'prob': [float(i) for i in model.get_prob()],
+            '_best_selected': [float(i) for i in model._best_selected],
         }, f)
+        
     res = final_test(model.select(cfg.model.select_k), iter=40, max_epoch=10000)
     with open(os.path.join(cfg.model.save_path, 'results.yaml'), 'w') as f:
         yaml.dump({

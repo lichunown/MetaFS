@@ -36,7 +36,7 @@ def verification(train_dataset, test_dataset, hidden_layers, batch_size=128, max
     trainer = ForwardTrainer(net, nn.CrossEntropyLoss(),
                              optimizer=torch.optim.Adam(net.parameters()),
                              callbacks=[
-                                 EarlyStopping(patience=20, restore_best_weights=True),
+                                 EarlyStopping(patience=100, restore_best_weights=True),
                                  # Checkpoint('./log', save_weight_only=False),
                                  LogWriter(str(dataset), verbose=verbose),
                              ], epoch_metrics=[F1(average='macro'), precision, recall],
@@ -54,12 +54,8 @@ def pack_results(result_list):
         for k, v in result.items():
             data[k].append(v)
 
-    results = {}
-    for k, v in data.items():
-        if 'loss' in k:
-            results[k] = np.min(v)
-        else:
-            results[k] = np.max(v)
+    results = {k: np.mean(v) for k, v in data.items()}
+    results.update({'max_f1': np.max(data['f1'])})
     return results
 
 
@@ -75,7 +71,6 @@ def ntimes_verification(n_iter, *args, **kwargs):
 
 def ntimes_verification_shuffle(n_iter, dataset, hidden_layers, batch_size=128, max_epoch=2000, verbose=0):
     data = defaultdict(lambda: [])
-
     for i in range(n_iter):
         print(f'{i + 1}/{n_iter}', end='')
         train_dataset, test_dataset = DatasetShell(dataset).shuffle().cut(0.8)
@@ -85,12 +80,8 @@ def ntimes_verification_shuffle(n_iter, dataset, hidden_layers, batch_size=128, 
             data[k].append(v)
         sys.stdout.flush()
 
-    results = {}
-    for k, v in data.items():
-        if 'loss' in k:
-            results[k] = np.min(v)
-        else:
-            results[k] = np.max(v)
+    results = {k: np.mean(v) for k, v in data.items()}
+    results.update({'max_f1': np.max(data['f1'])})
     return results
 
 

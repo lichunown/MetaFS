@@ -202,7 +202,10 @@ class FeatureSelection(object):
         else:
             self.feature_early_stop = EarlyStopping(self.model, feature_early_stop_patience, feature_early_stop_filter)
 
-    def evaluate(self, select=None):
+        self._best_selected = None
+        self._best_f1 = 0
+        
+    def evaluate(self, select=None, update=True):
         metric = Metric()
         for _ in range(max(1, self.eval_sampler.loader_length)):
             x, y = self.eval_sampler.get()
@@ -211,14 +214,20 @@ class FeatureSelection(object):
             with torch.no_grad():
                 loss, pred = self.model.forward(x, y, select)
             metric.update(loss, pred, y)
-        self._update_metric('weight_evaluate', metric)
+            
+            if metric.f1() >= self._best_f1:
+                self._best_f1 = metric.f1()
+                self._best_selected = select
+                
+        if update:
+            self._update_metric('weight_evaluate', metric)
         return metric
 
     def feat_evaluate(self):
         P = self.get_prob().detach().cpu().numpy()
         _sorted_idx = self.sorted_idx()
         print('feature_p:', P[_sorted_idx[self.k - 10: self.k]], '|', P[_sorted_idx[self.k: self.k + 10]])
-        return self.evaluate(self.select(self.k))
+        return self.evaluate(self.select(self.k), update=False)
 
     def feat_step(self, max_iter=10000, subsets_batch_size=256, batch_iter=1, callback=lambda model, i: {}, keep_best=False):
         for i in range(max_iter):
@@ -259,7 +268,8 @@ class FeatureSelection(object):
             else:
                 metric = self.feat_evaluate()
                 self._update_metric('feat_evaluate', metric, i, max_iter)
-                _es_update = -1 * metric.f1()
+#                 _es_update = -1 * metric.f1()
+                _es_update = metric.loss()
 
             if _es_update is not None:
                 self.feature_early_stop.update(_es_update)

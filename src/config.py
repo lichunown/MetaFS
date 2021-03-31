@@ -39,6 +39,15 @@ class Config(object):
     def __getattr__(self, item):
         return self.setting.__getattribute__(item)
     
+    def get(self, name, default=None):
+        root = self.setting
+        for part_name in name.split('.'):
+            try:
+                root = root.__getattribute__(part_name)
+            except Exception:
+                return default
+        return root
+        
     def save(self, path):
         parent_dir = os.path.split(path)[0]
         if not os.path.exists(parent_dir):

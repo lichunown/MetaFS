@@ -94,4 +94,16 @@ class Lasso(FS):
         return selected_ids
 
 
-__all__ = ['FClassif', 'MutualInfoClassif', 'PearsonrClassif', 'RFESelect', 'Lasso', 'DTRFESelect']
+class SelectAll(FS):
+    def __init__(self, k=None):
+        super(SelectAll, self).__init__()
+        self.dims = None
+        
+    def fit(self, x, y):
+        self.dims = x.shape[1]
+
+    def select(self, k=None):
+        return np.arange(self.dims)
+
+    
+__all__ = ['FClassif', 'MutualInfoClassif', 'PearsonrClassif', 'RFESelect', 'Lasso', 'DTRFESelect', 'SelectAll']

@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 from torch.utils.data import Dataset
 
-base_dir = os.path.join(os.path.split(__file__)[0], '../data/qsar/')
+base_dir = os.path.join(os.path.split(__file__)[0], '../../data/qsar/')
 
 # data = pd.read_csv(os.path.join(base_dir, 'qsar_oral_toxicity.csv'), sep=';', header=None)
 # label = np.array(data[[1024]].squeeze().apply(lambda x: 0 if x == 'negative' else 1))
