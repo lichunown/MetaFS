@@ -125,10 +125,24 @@ class MetaEstimator(nn.Module):
         return self._loss(x, y), x
 
 
+class NormalEstimator(nn.Module):
+    def __init__(self, dims, meta_dims=None, loss_fn=nn.CrossEntropyLoss):
+        super(NormalEstimator, self).__init__()
+        self._dims = dims
+        self._meta_dims = meta_dims
+        self._mlp = MLP(*self._dims)
+        self._loss = loss_fn(reduction='none')
+
+    def forward(self, x, y, selects=None):
+        x = self._mlp(x)
+        return self._loss(x, y), x
+    
+    
 class MetaFS(nn.Module):
-    def __init__(self, dims, meta_dims, loss_fn=nn.CrossEntropyLoss):
+    def __init__(self, dims, meta_dims, loss_fn=nn.CrossEntropyLoss, estimator_class=MetaEstimator):
         super(MetaFS, self).__init__()
-        self.estimator = MetaEstimator(dims, meta_dims, loss_fn)
+        print('create:', estimator_class)
+        self.estimator = estimator_class(dims, meta_dims, loss_fn)
         self.score = nn.Parameter(torch.zeros(dims[0]), requires_grad=True)
 
     def forward(self, x, y, select):
@@ -163,7 +177,7 @@ class FeatureSelection(object):
                  weight_step_lr=0.001, feature_step_lr=0.01,
                  weight_early_stop_patience=-1, feature_early_stop_patience=-1,
                  weight_early_stop_filter=0, feature_early_stop_filter=0,
-                 device=None, LOG_DIR='log/', loss_fn=nn.CrossEntropyLoss, is_callback=True):
+                 device=None, LOG_DIR='log/', loss_fn=nn.CrossEntropyLoss, is_callback=True, estimator_class=MetaEstimator):
         super(FeatureSelection, self).__init__()
 
         if device is None:
@@ -173,7 +187,7 @@ class FeatureSelection(object):
                 device = torch.device('cpu')
         self.device = device
 
-        self.model = MetaFS(embedding_dims, meta_dims, loss_fn).to(device)
+        self.model = MetaFS(embedding_dims, meta_dims, loss_fn, estimator_class=estimator_class).to(device)
 
         self.weight_optim = torch.optim.Adam(self.model.weight_params(), lr=weight_step_lr)
         self.feature_optim = torch.optim.RMSprop(self.model.feat_params(), lr=feature_step_lr)

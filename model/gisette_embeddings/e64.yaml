@@ -1,0 +1,35 @@
+---
+sys:
+  seed: 2
+  device: "cuda:0"
+
+dataset: Gisette
+
+model:
+  save_path: ../param/gisette_embedding/e64
+  
+  sample_batch_size: 128
+  meta_dims: 64
+  embedding_dims: [5000, 64, 32, 2]
+  select_k: 50
+
+  weight_step_lr: 0.01
+  feature_step_lr: 0.01
+  weight_early_stop_patience: -1
+  feature_early_stop_patience: -1
+  weight_early_stop_filter: 0.6
+  feature_early_stop_filter: 0.5
+
+  max_iter: 0
+  first_weight_keep_best: True
+  first_weight_max_iter: 4000
+  weight_max_iter: 100
+  weight_subset_iter: 70
+  feat_max_iter: 500
+  end_feat_max_iter: 0
+
+  test_FCN_layers: [100, 128, 64, 32, 2]
+
+callback:
+  wait: 100
+  is_callback: False

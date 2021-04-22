@@ -4,7 +4,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 from config import config as cfg
-from meta_learning.model import FeatureSelection
+from meta_learning.model import FeatureSelection, NormalEstimator, MetaEstimator
 from trainer.utils import DatasetShell
 from util.utils import DataLoaderSampler
 from torch.utils.data import DataLoader
@@ -81,6 +81,12 @@ def main():
     if not os.path.exists(cfg.model.save_path):
         os.makedirs(cfg.model.save_path)
 
+    if cfg.get('model.no_meta', False):
+        estimator_class = NormalEstimator
+    else:
+        estimator_class = MetaEstimator
+    print(cfg.get('model.no_meta'), estimator_class)
+    
     model = FeatureSelection(embedding_dims=cfg.model.embedding_dims,
                              meta_dims=cfg.model.meta_dims, k=cfg.model.select_k,
                              train_loader=train_loader, valid_loader=valid_loader,
@@ -91,7 +97,7 @@ def main():
                              weight_early_stop_filter=cfg.model.weight_early_stop_filter,
                              feature_early_stop_filter=cfg.model.feature_early_stop_filter,
                              device=device, LOG_DIR=cfg.model.save_path, 
-                             is_callback=cfg.callback.is_callback)
+                             is_callback=cfg.callback.is_callback, estimator_class=estimator_class)
 
     model.weight_step(max_iter=cfg.model.first_weight_max_iter,
                       subset_iter=cfg.model.weight_subset_iter,
@@ -99,7 +105,7 @@ def main():
     for i in range(cfg.model.max_iter - 1):
         model.feat_step(max_iter=cfg.model.feat_max_iter, subsets_batch_size=512, batch_iter=3,
                         callback=callback, keep_best=False)
-        model.save(f'step_{i}.tmp')
+#         model.save(f'step_{i}.tmp')
         model.weight_step(max_iter=cfg.model.weight_max_iter,
                           subset_iter=cfg.model.weight_subset_iter,
                           check_period=1, keep_best=cfg.get('model.iter_weight_keep_best', False))
