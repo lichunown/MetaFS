@@ -1,7 +1,7 @@
 ---
 sys:
   seed: 2
-  device: "cuda:1"
+  device: "cuda:0"
 
 dataset: P53
 
@@ -22,11 +22,11 @@ model:
 
   weight_subset_iter: 70
   
-  max_iter: 10000
-  first_weight_max_iter: 1
-  weight_max_iter: 1
-  feat_max_iter: 1
-  end_feat_max_iter: 1
+  max_iter: 1
+  first_weight_max_iter: 10000
+  weight_max_iter: 0
+  feat_max_iter: 0
+  end_feat_max_iter: 10000
 
   test_FCN_layers: [100, 128, 64, 32, 2]
 

@@ -10,6 +10,7 @@ from util.utils import DataLoaderSampler
 from torch.utils.data import DataLoader
 from dataloaders import SelectedDataset
 from verify.verify import verification, ntimes_verification, ntimes_verification_shuffle
+from verify.trainer.utils.setshell import DatasetShell
 from util.utils import append_to_txt
 import argparse
 import ruamel.yaml as yaml
@@ -75,7 +76,8 @@ def main():
     dataset = load_dataset(cfg.dataset)
     global train_set, valid_set
 
-    train_set, valid_set = dataset('train'), dataset('valid')
+    train_set, valid_set = dataset('train'), DatasetShell(dataset('valid'))
+#     valid_set, _ = valid_set.cut(0.5)
     train_loader, valid_loader = DataLoader(train_set, batch_size=cfg.model.sample_batch_size, shuffle=True), \
                                  DataLoader(valid_set, batch_size=cfg.model.sample_batch_size, shuffle=True)
     if not os.path.exists(cfg.model.save_path):

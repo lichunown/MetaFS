@@ -65,12 +65,18 @@ def main(args):
         selectors = [FClassif(100), MutualInfoClassif(100), Lasso(100), DTRFESelect(100, step=10), MRMRSelect(max_samples=5000), SelectAll()]
     else:
         raise ValueError(f'dataset name {args.dataset} not found.')
-
-    selectors = [SelectAll()] # TODO: need remove
     
     for selector in selectors:
         init_sys()
-        selector.fit(train_set.data, train_set.label)
+        
+        data = np.concatenate([train_set.data, valid_set.data])
+        label = np.concatenate([train_set.label, valid_set.label])
+        idx = np.arange(len(data))
+        np.random.shuffle(idx)
+        data = data[idx]
+        label = label[idx]
+        
+        selector.fit(data, label)
         selected_ids = selector.select(selected_nums)
 
         with open(f'./{train_set.__class__.__name__}_baselines_select.txt', 'a+') as f:

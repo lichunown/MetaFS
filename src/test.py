@@ -12,6 +12,7 @@ from dataloaders import SelectedDataset
 from verify.verify import verification, ntimes_verification, ntimes_verification_shuffle
 from util.utils import append_to_txt
 import argparse
+from verify.trainer.utils.setshell import DatasetShell
 import ruamel.yaml as yaml
 from baselines import FClassif, MutualInfoClassif, RFESelect, Lasso, MRMRSelect, DTRFESelect
 
@@ -49,7 +50,9 @@ def main(args):
     init_sys()
     dataset = load_dataset(args.dataset)
     global train_set, valid_set
-    train_set, valid_set = dataset('train'), dataset('valid')
+    
+    train_set, valid_set = dataset('train'), DatasetShell(dataset('valid'))
+#     valid_set, test_set = valid_set.cut(0.5)
     
     if os.path.join(args.path, 'result.yaml'):
         with open(os.path.join(args.path, 'result.yaml'), 'r') as f:
@@ -59,6 +62,7 @@ def main(args):
     init_sys()
     train_dataset = SelectedDataset(train_set, select_ids=selected_ids)
     test_dataset = SelectedDataset(valid_set, select_ids=selected_ids)
+    
     print(f'test: {args.path}  len: {len(selected_ids)}')
     print(f'{train_dataset[0]}')
     end_dim = 7 if args.dataset =='Forest' else 2

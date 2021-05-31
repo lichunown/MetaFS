@@ -15,7 +15,7 @@ model:
 
   weight_step_lr: 0.01
   feature_step_lr: 0.01
-  weight_early_stop_patience: -1
+  weight_early_stop_patience: 100
   feature_early_stop_patience: -1
   weight_early_stop_filter: 0.6
   feature_early_stop_filter: 0.5
