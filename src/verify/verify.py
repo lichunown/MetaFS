@@ -54,9 +54,9 @@ def pack_results(result_list):
         for k, v in result.items():
             data[k].append(v)
 
-    results = {k: np.mean(v) for k, v in data.items()}
-    results.update({'max_f1': np.max(data['f1'])})
-    return results
+    res = {k: np.mean(v) for k, v in data.items()}
+    res.update({k + '_std': np.std(v) for k, v in data.items()})
+    return res
 
 
 def ntimes_verification(n_iter, *args, **kwargs):

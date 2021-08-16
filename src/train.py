@@ -28,8 +28,9 @@ def init_sys():
         else:
             device = torch.device('cpu')
     else:
-        device = torch.device(cfg.sys.device)
-
+#         device = torch.device(cfg.sys.device)
+        device = torch.device('cuda')
+    
     random.seed(cfg.sys.seed)
     np.random.seed(cfg.sys.seed)
     torch.manual_seed(cfg.sys.seed)
@@ -145,6 +146,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--config', type=str, default='../model/forest.yaml')
     args = parser.parse_args()
+    for ignore_string in ['1352', '169']:
+        if ignore_string in args.config:
+            print(f"found name {args.config}, exit.")
+            exit(0)
     cfg.load_config(args.config)
     cfg.save(os.path.join(cfg.model.save_path, 'config.yaml'))
     main()

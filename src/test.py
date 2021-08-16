@@ -53,11 +53,10 @@ def main(args):
     
     train_set, valid_set = dataset('train'), DatasetShell(dataset('valid'))
 #     valid_set, test_set = valid_set.cut(0.5)
-    
-    if os.path.join(args.path, 'result.yaml'):
-        with open(os.path.join(args.path, 'result.yaml'), 'r') as f:
-            result = yaml.load(f, Loader=yaml.RoundTripLoader)
-            selected_ids = result['selected']
+    path = os.path.join(args.path, 'result.yaml') if os.path.isdir(args.path) else args.path
+    with open(path, 'r') as f:
+        result = yaml.load(f, Loader=yaml.RoundTripLoader)
+        selected_ids = np.array(result[args.item_name]).astype('int')
         
     init_sys()
     train_dataset = SelectedDataset(train_set, select_ids=selected_ids)
@@ -86,8 +85,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--dataset', type=str, default='forest')
     parser.add_argument('--path', type=str, default=None)
+    parser.add_argument('--item_name', type=str, default='selected')
     parser.add_argument('--max_iter', type=int, default=20000)
-    parser.add_argument('--device', type=str, default='cuda')
+    parser.add_argument('--device', type=str, default='cuda:0')
     parser.add_argument('-e', '--embedding',  type=str, default="128 64 32")
     args = parser.parse_args()
 

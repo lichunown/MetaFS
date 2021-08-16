@@ -53,16 +53,16 @@ def main(args):
 
     if args.dataset == 'Forest':
         selected_nums = 27 
-        selectors = [FClassif(27),  MutualInfoClassif(27), Lasso(27), MRMRSelect(max_samples=5000), DTRFESelect(27, step=1), SelectAll()]
+        selectors = [FClassif(27),  MutualInfoClassif(27), MRMRSelect(max_samples=5000), DTRFESelect(27, step=1), SelectAll()]
     elif args.dataset == 'Gisette':
         selected_nums = 50 
-        selectors = [FClassif(50), MutualInfoClassif(50), Lasso(50), MRMRSelect(max_samples=5000), DTRFESelect(50, step=50), SelectAll()]
+        selectors = [FClassif(50), MutualInfoClassif(50), MRMRSelect(max_samples=5000), DTRFESelect(50, step=50), SelectAll()]
     elif args.dataset == 'P53':
         selected_nums = 100  
-        selectors = [FClassif(100), MutualInfoClassif(100), Lasso(100), MRMRSelect(max_samples=5000), DTRFESelect(100, step=60), SelectAll()]
+        selectors = [FClassif(100), MutualInfoClassif(100), MRMRSelect(max_samples=5000), DTRFESelect(100, step=60), SelectAll()]
     elif args.dataset == 'QSAR':
         selected_nums = 100  
-        selectors = [FClassif(100), MutualInfoClassif(100), Lasso(100), DTRFESelect(100, step=10), MRMRSelect(max_samples=5000), SelectAll()]
+        selectors = [FClassif(100), MutualInfoClassif(100), DTRFESelect(100, step=10), MRMRSelect(max_samples=5000), SelectAll()]
     else:
         raise ValueError(f'dataset name {args.dataset} not found.')
     
