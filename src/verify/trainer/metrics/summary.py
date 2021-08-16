@@ -1,8 +1,8 @@
 import numpy as np
 from typing import Optional, List
 from collections import defaultdict
-from verify.trainer.metrics.base_metric import BaseMetric
-from verify.trainer.utils import is_number
+from src.verify.trainer.metrics.base_metric import BaseMetric
+from src.verify.trainer.utils import is_number
 import torch
 
 

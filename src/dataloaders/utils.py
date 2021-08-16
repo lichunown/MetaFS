@@ -1,7 +1,23 @@
 import numpy as np
 from torch.utils.data import Dataset
-from verify.trainer.utils import SubShell
+from src.verify.trainer.utils import SubShell
 import torch
+import os
+
+
+def expand_data(train_data, train_label):
+    # expand training data
+    expand_num = len(np.where(train_label == 0)) // len(np.where(train_label == 1)) - 1
+
+    train_data = np.concatenate([train_data, train_data[np.where(train_label == 1)].repeat(expand_num, 0)], 0)
+    train_label = np.concatenate([train_label, np.ones(expand_num * len(np.where(train_label == 1)[0]))])
+
+    # reshuffle
+    idx = np.arange(len(train_data))
+    np.random.shuffle(idx)
+    train_label = train_label[idx]
+    train_data = train_data[idx]
+    return train_data, train_label
 
 
 def load_sparse_data(path, dims=20000):
@@ -71,3 +87,27 @@ class MaskDataset(Dataset):
 
     def __len__(self):
         return self.dataset.__len__()
+
+
+class BaseDataset(Dataset):
+    def __init__(self, base_dir, dtype='train'):
+        if isinstance(dtype, list):
+            data = []
+            label = []
+            for name in dtype:
+                data.append(np.load(os.path.join(base_dir, f'{name}_data.npy')))
+                label.append(np.load(os.path.join(base_dir, f'{name}_label.npy')))
+            self.data = np.concatenate(data)
+            self.label = np.concatenate(label)
+        else:
+            self.data = np.load(os.path.join(base_dir, f'{dtype}_data.npy'))
+            self.label = np.load(os.path.join(base_dir, f'{dtype}_label.npy'))
+
+        self.data = self.data.astype('float32')
+        self.label = self.label.astype('int64')
+
+    def __getitem__(self, item):
+        return self.data[item], self.label[item]
+
+    def __len__(self):
+        return len(self.data)

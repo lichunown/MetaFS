@@ -2,9 +2,9 @@ import torch
 import torch.nn as nn
 from typing import Union, List, Optional, Iterable
 from torch.optim import Optimizer
-from verify.trainer.callbacks import Callback
-from verify.trainer.metrics import BaseMetric
-from verify.trainer.trainers import BaseTrainer
+from src.verify.trainer.callbacks import Callback
+from src.verify.trainer.metrics import BaseMetric
+from src.verify.trainer.trainers import BaseTrainer
 
 
 class ForwardTrainer(BaseTrainer):

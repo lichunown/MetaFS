@@ -1,8 +1,8 @@
 import torch
 from typing import Union, List, Callable
 from torch.utils.data import Dataset, DataLoader
-from verify.trainer.callbacks import CallbackList, Callback, LogWriter
-from verify.trainer.metrics import BaseMetric, MetricsSummary, create_metric, metric_map
+from src.verify.trainer.callbacks import CallbackList, Callback, LogWriter
+from src.verify.trainer.metrics import BaseMetric, MetricsSummary, create_metric, metric_map
 # from verify.trainer.trainers import DataParallel
 
 
