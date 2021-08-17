@@ -98,7 +98,7 @@ class AFSelect(FS):
         one_idx = np.where(np.isclose(self.score(), 1))[0]
         if k is None:
             return one_idx
-        if k < len(one_idx):
-            return one_idx[:k]
-
-        return np.argsort(-1 * self.score())[:k]
+        if k > len(one_idx):
+            return np.argsort(-1 * self.score())[:k]
+        else:
+            return one_idx

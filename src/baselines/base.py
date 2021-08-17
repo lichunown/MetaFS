@@ -90,9 +90,9 @@ class DTRFESelect(FS):
 
 
 class Lasso(FS):
-    def __init__(self, k):
+    def __init__(self, k=None, C=1):
         super(Lasso, self).__init__()
-        self.clf = LogisticRegression(solver='saga', penalty='l1')
+        self.clf = LogisticRegression(solver='saga', penalty='l1', C=C)
 
     def fit(self, x, y, eval_x=None, eval_y=None):
         x, y = self._merge_dataset(x, y, eval_x, eval_y)
@@ -102,7 +102,7 @@ class Lasso(FS):
         coef_ = np.sum(np.abs(self.clf.coef_), 0)
         sorted_score_id = sorted(zip(coef_, np.arange(len(coef_))), key=lambda x: abs(x[0]), reverse=True)
         not_equal_to_zeros = list(filter(lambda x: x[0] != 0, sorted_score_id))
-        selected_ids = [item[1] for item in not_equal_to_zeros[:k]]
+        selected_ids = [item[1] for item in not_equal_to_zeros]
         return selected_ids
 
 

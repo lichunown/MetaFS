@@ -1,6 +1,9 @@
 import ruamel.yaml as yaml
 from collections import namedtuple
 import os
+import json
+import numpy as np
+from collections import defaultdict
 
 
 dataset_dir = '../data'
@@ -57,3 +60,39 @@ class Config(object):
 
 
 config = Config()
+
+
+class NumpyEncoder(json.JSONEncoder):
+    def default(self, obj):
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
+        return json.JSONEncoder.default(self, obj)
+
+
+class ResultLogging(object):
+    def __init__(self, path):
+        self.path = path
+        self.data = self.load()
+
+    def __del__(self):
+        self.save()
+
+    def load(self):
+        if not os.path.exists(self.path):
+            return {}
+        else:
+            with open(self.path, 'r') as f:
+                return json.load(f)
+
+    def save(self):
+        with open(self.path, 'w') as f:
+            json.dump(self.data, f, cls=NumpyEncoder, sort_keys=True, separators=(',\n', ': '))
+
+    def update(self, dataset: str, method: str, value: dict):
+        if dataset not in self.data:
+            self.data[dataset] = {}
+        if method not in self.data[dataset]:
+            self.data[dataset][method] = {}
+        self.data[dataset][method].update(value)
+        self.save()
+

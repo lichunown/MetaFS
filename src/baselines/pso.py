@@ -111,8 +111,10 @@ def jfs(xtrain, ytrain, opts):
         c1 = opts['c1']
     if 'c2' in opts:
         c2 = opts['c2']
-
+    if 'thres' in opts:
+        thres = opts['thres']
         # Dimension
+
     dim = np.size(xtrain, 1)
     if np.size(lb) == 1:
         ub = ub * np.ones([1, dim], dtype='float')
@@ -186,17 +188,18 @@ def jfs(xtrain, ytrain, opts):
     return pso_data
 
 
-class PSO(FS):
-    def __init__(self, k=None, N, T, k=5):
+class PSOSelect(FS):
+    def __init__(self, N, T, thres=0.5, k=5):
         super().__init__(k)
         self.N = N  # agents
         self.T = T  # iteration
         self.k = k  # KNN cluster
         self.result = None
+        self.thres = thres
 
     def fit(self, x, y, eval_x=None, eval_y=None):
         fold = {'xt': x, 'yt': y, 'xv': eval_x, 'yv': eval_y}
-        res = jfs(x, y, {'N': self.N, 'T': self.T, 'k': self.k, 'fold': fold})
+        res = jfs(x, y, {'N': self.N, 'T': self.T, 'k': self.k, 'thres':self.thres, 'fold': fold})
         self.result = res
 
     def select(self, k=None):

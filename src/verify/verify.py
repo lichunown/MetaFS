@@ -27,24 +27,24 @@ def recall(output, target):
     return recall_score(target, max_output_id, average='macro')
 
 
-def verification(train_dataset, test_dataset, hidden_layers, batch_size=128, max_epoch=2000, verbose=0, device=None):
-    dataset = DatasetShell(train_dataset)
-    train_set, eval_set = dataset.shuffle().cut(0.8)
-    test_set = test_dataset
+def verification(train_dataset, valid_dataset, test_dataset, hidden_layers, batch_size=128, max_epoch=2000, verbose=0, device=None):
+    # dataset = DatasetShell(train_dataset)
+    # train_set, eval_set = dataset.shuffle().cut(0.8)
+    # test_set = test_dataset
 
     net = MLP(*hidden_layers, act_class=nn.LeakyReLU)
     trainer = ForwardTrainer(net, nn.CrossEntropyLoss(),
                              optimizer=torch.optim.Adam(net.parameters()),
                              callbacks=[
-                                 EarlyStopping(patience=100, restore_best_weights=True),
+                                 EarlyStopping(patience=20, restore_best_weights=True),
                                  # Checkpoint('./log', save_weight_only=False),
-                                 LogWriter(str(dataset), verbose=verbose),
+                                 LogWriter(str(train_dataset), verbose=verbose),
                              ], epoch_metrics=[F1(average='macro'), precision, recall],
                              device=device,
                              )
 
-    trainer.train(max_epoch, train_set, eval_set, batch_size=batch_size)
-    res = trainer.evaluate(test_set, batch_size=batch_size)
+    trainer.train(max_epoch, train_dataset, valid_dataset, batch_size=batch_size)
+    res = trainer.evaluate(test_dataset, batch_size=batch_size)
     return res
 
 
@@ -56,6 +56,7 @@ def pack_results(result_list):
 
     res = {k: np.mean(v) for k, v in data.items()}
     res.update({k + '_std': np.std(v) for k, v in data.items()})
+    res.update({k + '_max': np.max(v) for k, v in data.items()})
     return res
 
 
@@ -68,28 +69,28 @@ def ntimes_verification(n_iter, *args, **kwargs):
         results.append(result)
     return pack_results(results)
 
+#
+# def ntimes_verification_shuffle(n_iter, dataset, hidden_layers, batch_size=128, max_epoch=2000, verbose=0):
+#     data = defaultdict(lambda: [])
+#     for i in range(n_iter):
+#         print(f'{i + 1}/{n_iter}', end='')
+#         train_dataset, test_dataset = DatasetShell(dataset).shuffle().cut(0.8)
+#         result = verification(train_dataset, test_dataset, hidden_layers, batch_size, max_epoch, verbose)
+#         print(result)
+#         for k, v in result.items():
+#             data[k].append(v)
+#         sys.stdout.flush()
+#
+#     results = {k: np.mean(v) for k, v in data.items()}
+#     results.update({'max_f1': np.max(data['f1'])})
+#     return results
 
-def ntimes_verification_shuffle(n_iter, dataset, hidden_layers, batch_size=128, max_epoch=2000, verbose=0):
-    data = defaultdict(lambda: [])
-    for i in range(n_iter):
-        print(f'{i + 1}/{n_iter}', end='')
-        train_dataset, test_dataset = DatasetShell(dataset).shuffle().cut(0.8)
-        result = verification(train_dataset, test_dataset, hidden_layers, batch_size, max_epoch, verbose)
-        print(result)
-        for k, v in result.items():
-            data[k].append(v)
-        sys.stdout.flush()
 
-    results = {k: np.mean(v) for k, v in data.items()}
-    results.update({'max_f1': np.max(data['f1'])})
-    return results
-
-
-def ntimes_verification_warp(n_iter, train_dataset, test_dataset, hidden_layers, batch_size):
-    def _call(selected):
-        _train_dataset = SelectedDataset(train_dataset, select_ids=selected)
-        _test_dataset = SelectedDataset(test_dataset, select_ids=selected)
-        return ntimes_verification(n_iter, _train_dataset, _test_dataset, hidden_layers, batch_size)
-    return _call
+# def ntimes_verification_warp(n_iter, train_dataset, test_dataset, hidden_layers, batch_size):
+#     def _call(selected):
+#         _train_dataset = SelectedDataset(train_dataset, select_ids=selected)
+#         _test_dataset = SelectedDataset(test_dataset, select_ids=selected)
+#         return ntimes_verification(n_iter, _train_dataset, _test_dataset, hidden_layers, batch_size)
+#     return _call
 
 
