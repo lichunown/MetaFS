@@ -49,7 +49,8 @@ class MRMRSelect(FS):
         outer.to_csv(path, index=False)
         return path
 
-    def fit(self, x, y):
+    def fit(self, x, y, eval_x=None, eval_y=None):
+        x, y = self._merge_dataset(x, y, eval_x, eval_y)
         path = self._to_tmp_file(x, y)
         self._path = path
 

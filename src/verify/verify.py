@@ -1,16 +1,16 @@
 import torch
 import torch.nn as nn
-from meta_learning.model import MLP
-from verify.trainer import ForwardTrainer
-from verify.trainer.utils import DatasetShell
-from verify.trainer.callbacks import EarlyStopping, LogWriter
+from src.meta_learning.model import MLP
+from src.verify.trainer import ForwardTrainer
+from src.verify.trainer.utils import DatasetShell
+from src.verify.trainer.callbacks import EarlyStopping, LogWriter
 from collections import defaultdict
 import numpy as np
 import sys
 
-from verify.trainer.metrics import F1
+from src.verify.trainer.metrics import F1
 from sklearn.metrics import recall_score, precision_score
-from dataloaders import SelectedDataset
+from src.dataloaders import SelectedDataset
 
 
 def precision(output, target):

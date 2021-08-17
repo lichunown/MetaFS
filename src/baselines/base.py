@@ -11,7 +11,14 @@ class FS(object):
     def __init__(self, k=None):
         pass
 
-    def fit(self, x, y):
+    def _merge_dataset(self, x, y, eval_x=None, eval_y=None):
+        if eval_x is not None:
+            x = np.concatenate([x, eval_x])
+        if eval_y is not None:
+            y = np.concatenate([y, eval_y])
+        return x, y
+
+    def fit(self, x, y, eval_x=None, eval_y=None):
         pass
 
     def select(self, k=None):
@@ -23,7 +30,8 @@ class FClassif(FS):
         super(FClassif, self).__init__()
         self.selector = SelectKBest(score_func=f_classif, k=k)
 
-    def fit(self, x, y):
+    def fit(self, x, y, eval_x=None, eval_y=None):
+        x, y = self._merge_dataset(x, y, eval_x, eval_y)
         self.selector.fit(x, y)
 
     def select(self, k=None):
@@ -35,7 +43,8 @@ class MutualInfoClassif(FS):
         super(MutualInfoClassif, self).__init__()
         self.selector = SelectKBest(score_func=mutual_info_classif, k=k)
 
-    def fit(self, x, y):
+    def fit(self, x, y, eval_x=None, eval_y=None):
+        x, y = self._merge_dataset(x, y, eval_x, eval_y)
         self.selector.fit(x, y)
 
     def select(self, k=None):
@@ -59,7 +68,8 @@ class RFESelect(FS):
         super(RFESelect, self).__init__()
         self.selector = RFE(estimator=LogisticRegression(), n_features_to_select=k)
 
-    def fit(self, x, y):
+    def fit(self, x, y, eval_x=None, eval_y=None):
+        x, y = self._merge_dataset(x, y, eval_x, eval_y)
         self.selector.fit(x, y)
 
     def select(self, k=None):
@@ -71,7 +81,8 @@ class DTRFESelect(FS):
         super(DTRFESelect, self).__init__()
         self.selector = RFE(estimator=DecisionTreeClassifier(), n_features_to_select=k, **kwargs)
 
-    def fit(self, x, y):
+    def fit(self, x, y, eval_x=None, eval_y=None):
+        x, y = self._merge_dataset(x, y, eval_x, eval_y)
         self.selector.fit(x, y)
 
     def select(self, k=None):
@@ -83,7 +94,8 @@ class Lasso(FS):
         super(Lasso, self).__init__()
         self.clf = LogisticRegression(solver='saga', penalty='l1')
 
-    def fit(self, x, y):
+    def fit(self, x, y, eval_x=None, eval_y=None):
+        x, y = self._merge_dataset(x, y, eval_x, eval_y)
         self.clf.fit(x, y)
 
     def select(self, k=None):
@@ -99,11 +111,12 @@ class SelectAll(FS):
         super(SelectAll, self).__init__()
         self.dims = None
         
-    def fit(self, x, y):
+    def fit(self, x, y, eval_x=None, eval_y=None):
+        x, y = self._merge_dataset(x, y, eval_x, eval_y)
         self.dims = x.shape[1]
 
     def select(self, k=None):
         return np.arange(self.dims)
 
     
-__all__ = ['FClassif', 'MutualInfoClassif', 'PearsonrClassif', 'RFESelect', 'Lasso', 'DTRFESelect', 'SelectAll']
+# __all__ = ['FClassif', 'MutualInfoClassif', 'PearsonrClassif', 'RFESelect', 'Lasso', 'DTRFESelect', 'SelectAll']
