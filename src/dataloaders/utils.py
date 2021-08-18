@@ -104,7 +104,7 @@ class BaseDataset(Dataset):
             self.label = np.load(os.path.join(base_dir, f'{dtype}_label.npy'))
 
         self.data = self.data.astype('float32')
-        self.label = self.label.astype('int64')
+        self.label = self.label.reshape(-1).astype('int64')
 
     def __getitem__(self, item):
         return self.data[item], self.label[item]

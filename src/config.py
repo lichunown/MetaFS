@@ -66,29 +66,39 @@ class NumpyEncoder(json.JSONEncoder):
     def default(self, obj):
         if isinstance(obj, np.ndarray):
             return obj.tolist()
+        if isinstance(obj, np.number):
+            return obj.tolist()
         return json.JSONEncoder.default(self, obj)
 
 
 class ResultLogging(object):
     def __init__(self, path):
         self.path = path
-        self.data = self.load()
-
-    def __del__(self):
-        self.save()
+        self.data = None
+        self.load()
 
     def load(self):
         if not os.path.exists(self.path):
-            return {}
+            self.data = {}
         else:
             with open(self.path, 'r') as f:
-                return json.load(f)
+                self.data = yaml.safe_load(f)
+
+    def _change_data(self, data):
+        if isinstance(data, dict):
+            return {k: self._change_data(v) for k, v in data.items()}
+        if isinstance(data, list):
+            return [self._change_data(item) for item in data]
+        if isinstance(data, np.ndarray) or isinstance(data, np.number):
+            return data.tolist()
+        return data
 
     def save(self):
         with open(self.path, 'w') as f:
-            json.dump(self.data, f, cls=NumpyEncoder, sort_keys=True, separators=(',\n', ': '))
+            yaml.safe_dump(self._change_data(self.data), f)
 
     def update(self, dataset: str, method: str, value: dict):
+        self.load()
         if dataset not in self.data:
             self.data[dataset] = {}
         if method not in self.data[dataset]:

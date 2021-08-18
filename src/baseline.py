@@ -1,4 +1,7 @@
 import os
+import sys
+sys.path.append('../')
+sys.path.append('../../')
 import random
 import numpy as np
 import torch
@@ -9,7 +12,7 @@ from trainer.utils import DatasetShell
 from src.util.utils import DataLoaderSampler
 from torch.utils.data import DataLoader
 from src.dataloaders import SelectedDataset
-from src.verify.verify import verification, ntimes_verification, ntimes_verification_shuffle
+from src.verify.verify import verification, ntimes_verification
 from src.util.utils import append_to_txt
 import argparse
 import ruamel.yaml as yaml
@@ -54,16 +57,17 @@ def main(args):
 
     if args.dataset == 'Gisette':
         selected_nums = 50 
-        selectors = [FClassif(50), MutualInfoClassif(50), MRMRSelect(), Lasso(C=0.1), DTRFESelect(50, step=50),
-                     SelectAll(), AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.05)]
+        selectors = [FClassif(50), MutualInfoClassif(50), MRMRSelect(), Lasso(C=0.1), DTRFESelect(50, step=50), SelectAll(),
+                     AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.05)]
     elif args.dataset == 'P53':
         selected_nums = 100  
-        selectors = [FClassif(100), MutualInfoClassif(100), MRMRSelect(), Lasso(C=0.1), DTRFESelect(100, step=60),
+        selectors = [FClassif(100), MutualInfoClassif(100),
+                     MRMRSelect(), Lasso(C=0.1), DTRFESelect(100, step=60),
                      SelectAll(), AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.1)]
     elif args.dataset == 'QSAR':
         selected_nums = 100  
-        selectors = [FClassif(100), MutualInfoClassif(100), MRMRSelect(), Lasso(C=0.1), DTRFESelect(100, step=10),
-                     SelectAll(), AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.1)]
+        selectors = [FClassif(100), MutualInfoClassif(100), MRMRSelect(), Lasso(C=0.1), DTRFESelect(100, step=10), SelectAll(),
+                     AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.1)]
     else:
         raise ValueError(f'dataset name {args.dataset} not found.')
     
@@ -76,7 +80,7 @@ def main(args):
         # with open(f'./{train_set.__class__.__name__}_baselines_select.txt', 'a+') as f:
         #     f.write(f'{selector.__class__.__name__}: {selected_ids}\n')
 
-        log = ResultLogging('baselines.json')
+        log = ResultLogging('baselines.yaml')
         log.update(args.dataset, selector.__class__.__name__,
                    {'selected_ids': selected_ids, "selected_len": len(selected_ids)})
 

@@ -89,10 +89,10 @@ class AFSelect(FS):
                                  )
         trainer.train(1000, dataset, eval_dataset, batch_size=1024)
 
-        self.A = model.encoder(torch.tensor(eval_x).float())
+        self.A = model.encoder(torch.tensor(eval_x).float().to(trainer.device))
 
     def score(self):
-        return self.A[0].data.numpy()
+        return self.A[0].detach().cpu().data.numpy()
 
     def select(self, k: int = None):
         one_idx = np.where(np.isclose(self.score(), 1))[0]

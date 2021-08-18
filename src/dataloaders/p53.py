@@ -27,12 +27,12 @@ if not all([True, os.path.exists(os.path.join(base_dir, 'valid_data.npy')),
             os.path.exists(os.path.join(base_dir, 'test_label.npy'))]):
 
     data = pd.read_csv(os.path.join(base_dir, 'K9_process.data'), header=None, engine='c')
-    data = data[~np.isnan(np.sum(data, 1))]
 
     label = data[[5408]].squeeze().apply(lambda x: 0 if x == 'inactive' else 1)
     label = np.array(label).reshape(-1)
 
     data = np.array(data[np.arange(5408)])
+    data = data[np.where(~np.isnan(np.sum(data, 1)))]
 
     # shuffle data
     idx = np.arange(len(data))
