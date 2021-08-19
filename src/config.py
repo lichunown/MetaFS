@@ -105,4 +105,3 @@ class ResultLogging(object):
             self.data[dataset][method] = {}
         self.data[dataset][method].update(value)
         self.save()
-

@@ -1,23 +1,28 @@
 import os
+import sys
+
+sys.path.append('../')
 import random
 import numpy as np
 import torch
 import torch.nn as nn
-from config import config as cfg
-from meta_learning.model import FeatureSelection, NormalEstimator, MetaEstimator
+from src.config import config as cfg
+from src.meta_learning.model import FeatureSelection, NormalEstimator, MetaEstimator
 from trainer.utils import DatasetShell
-from util.utils import DataLoaderSampler
+from src.util.utils import DataLoaderSampler
 from torch.utils.data import DataLoader
-from dataloaders import SelectedDataset
-from verify.verify import verification, ntimes_verification, ntimes_verification_shuffle
-from verify.trainer.utils.setshell import DatasetShell
-from util.utils import append_to_txt
+from src.dataloaders import SelectedDataset
+from src.verify.verify import verification, ntimes_verification
+from src.verify.trainer.utils.setshell import DatasetShell
+from src.util.utils import append_to_txt
 import argparse
 import ruamel.yaml as yaml
+from src.config import ResultLogging
 
 device = None
 train_set = None
 valid_set = None
+test_set = None
 
 
 def init_sys():
@@ -28,9 +33,9 @@ def init_sys():
         else:
             device = torch.device('cpu')
     else:
-#         device = torch.device(cfg.sys.device)
+        #         device = torch.device(cfg.sys.device)
         device = torch.device('cuda')
-    
+
     random.seed(cfg.sys.seed)
     np.random.seed(cfg.sys.seed)
     torch.manual_seed(cfg.sys.seed)
@@ -57,8 +62,9 @@ def load_dataset(dataset: str):
 
 def final_test(selected_ids, iter=1, max_epoch=500):
     test_train_dataset = SelectedDataset(train_set, select_ids=selected_ids)
-    test_test_dataset = SelectedDataset(valid_set, select_ids=selected_ids)
-    res = ntimes_verification_shuffle(iter, test_train_dataset, test_test_dataset,
+    test_valid_dataset = SelectedDataset(valid_set, select_ids=selected_ids)
+    test_test_dataset = SelectedDataset(test_set, select_ids=selected_ids)
+    res = ntimes_verification(iter, test_train_dataset, test_valid_dataset, test_test_dataset,
                               tuple(cfg.model.test_FCN_layers), 1024, max_epoch)
     return res
 
@@ -75,10 +81,10 @@ def callback(model: FeatureSelection, _callback_i):
 def main():
     init_sys()
     dataset = load_dataset(cfg.dataset)
-    global train_set, valid_set
+    global train_set, valid_set, test_set
+    res_logger = ResultLogging('MetaFS.yaml')
+    train_set, valid_set, test_set = dataset('train'), dataset('valid'), dataset('test')
 
-    train_set, valid_set = dataset('train'), DatasetShell(dataset('valid'))
-#     valid_set, _ = valid_set.cut(0.5)
     train_loader, valid_loader = DataLoader(train_set, batch_size=cfg.model.sample_batch_size, shuffle=True), \
                                  DataLoader(valid_set, batch_size=cfg.model.sample_batch_size, shuffle=True)
     if not os.path.exists(cfg.model.save_path):
@@ -89,7 +95,7 @@ def main():
     else:
         estimator_class = MetaEstimator
     print(cfg.get('model.no_meta'), estimator_class)
-    
+
     model = FeatureSelection(embedding_dims=cfg.model.embedding_dims,
                              meta_dims=cfg.model.meta_dims, k=cfg.model.select_k,
                              train_loader=train_loader, valid_loader=valid_loader,
@@ -99,7 +105,7 @@ def main():
                              feature_early_stop_patience=cfg.model.feature_early_stop_patience,
                              weight_early_stop_filter=cfg.model.weight_early_stop_filter,
                              feature_early_stop_filter=cfg.model.feature_early_stop_filter,
-                             device=device, LOG_DIR=cfg.model.save_path, 
+                             device=device, LOG_DIR=cfg.model.save_path,
                              is_callback=cfg.callback.is_callback, estimator_class=estimator_class)
 
     model.weight_step(max_iter=cfg.model.first_weight_max_iter,
@@ -108,7 +114,7 @@ def main():
     for i in range(cfg.model.max_iter - 1):
         model.feat_step(max_iter=cfg.model.feat_max_iter, subsets_batch_size=512, batch_iter=3,
                         callback=callback, keep_best=False)
-#         model.save(f'step_{i}.tmp')
+
         model.weight_step(max_iter=cfg.model.weight_max_iter,
                           subset_iter=cfg.model.weight_subset_iter,
                           check_period=1, keep_best=cfg.get('model.iter_weight_keep_best', False))
@@ -119,7 +125,7 @@ def main():
                 'prob': [float(i) for i in model.get_prob()],
                 '_best_selected': [float(i) for i in model._best_selected],
             }, f)
-            
+
     model.feat_step(max_iter=cfg.model.end_feat_max_iter, subsets_batch_size=512, batch_iter=3,
                     callback=callback, keep_best=True)
     model.save('model.pth')
@@ -131,8 +137,15 @@ def main():
             'prob': [float(i) for i in model.get_prob()],
             '_best_selected': [float(i) for i in model._best_selected],
         }, f)
-        
-    res = final_test(model.select(cfg.model.select_k), iter=40, max_epoch=10000)
+
+    res_logger.update(cfg.dataset, cfg.model.save_path, {'selected_ids': model.select(cfg.model.select_k),
+                                                         "selected_len": len(selected_ids),
+                                                         'best_selected': model._best_selected,
+                                                         'best_selected_len': len(model._best_selected)})
+
+    res = final_test(model.select(cfg.model.select_k), iter=30, max_epoch=10000)
+    res_logger.update(cfg.dataset, cfg.model.save_path, {'evaluation': {"result": res, "max_iter": 2000}})
+
     with open(os.path.join(cfg.model.save_path, 'results.yaml'), 'w') as f:
         yaml.dump({
             'sorted': [int(i) for i in model.select(cfg.model.embedding_dims[0])],
