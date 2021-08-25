@@ -72,7 +72,7 @@ class FeatureSelection(object):
 
         self.best_select = BestSubset()
 
-    def one_search(self):
+    def search_ones(self):
         metric = Metric()
         select = self.fss.sample_subsets(self.k, 1)[0]
 
@@ -86,9 +86,16 @@ class FeatureSelection(object):
         self.log_writer.append(type='search', update=True, counter='search',
                                non_appears=self.best_select.appear_times,
                                best_f1=self.best_select.best_score)
-        return metric
+        return self.best_select.appear_times, metric
 
-    def search(self, max_iter, ):
+    def search(self, max_iter, early_stop_search=10000):
+        for i in range(max_iter):
+            appear_times, metric = self.search_ones()
+            if appear_times > early_stop_search:
+                break
+            if (i + 1) % 50 == 0:
+                self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
+        self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
     def evaluate_select(self, select):
         metric = Metric()
@@ -143,11 +150,11 @@ class FeatureSelection(object):
             torch.sum(subset_loss.detach() * subset_prob).backward()
             self.feature_optim.step()
 
-            self._update_metric('feat_train', metric, f"{i}/{max_iter}")
+            self._update_metric('feat_train', metric, f"{i}/{max_iter}", counter='feat')
 
             test_samples = self.fss.sample_subsets(self.k, 1000)
             differ_rate = count_subsets(test_samples) / 1000
-            self.log_writer.append('feat_train', update=False, differ_rate=differ_rate)
+            self.log_writer.append('feat_train', update=False, counter='feat', differ_rate=differ_rate)
             print('feat_differ_rate:', differ_rate)
             self.feat_print()
 
@@ -168,7 +175,7 @@ class FeatureSelection(object):
                 loss.backward()
                 metric.update(loss, pred, y)
             self.weight_optim.step()
-            self._update_metric('weight', metric, f'{i}/{max_iter}', show=True)
+            self._update_metric('weight', metric, f'{i}/{max_iter}', show=True, counter='weight')
 
             if self._weight_step_i % check_period == 0:
                 metric = self.evaluate(subset_iter)
@@ -204,8 +211,8 @@ class FeatureSelection(object):
             res[1] = True
         return all(res)
 
-    def _update_metric(self, type, metric, prefix='', show=True):
-        self.log_writer.append(type=type, loss=metric.loss(), precision=metric.precision(),
+    def _update_metric(self, type, metric, prefix='', show=True, counter='train'):
+        self.log_writer.append(type=type, counter=counter, loss=metric.loss(), precision=metric.precision(),
                                f1=metric.f1(), recall=metric.recall())
         if show:
             print(f'{type}: {prefix}  '

@@ -1,7 +1,7 @@
 from collections import deque
 import numpy as np
-import pickle as pk
 import torch
+import ruamel.yaml as yaml
 
 
 def is_same_subset(sub1, sub2):
@@ -36,6 +36,15 @@ class BestSubset(object):
 
         self.subset_cache = subset_cache
         self.score_cache = score_cache
+
+    def save(self, path):
+        with open(path, 'w') as f:
+            yaml.dump({
+                'best_score': self.best_score,
+                'best_subset': self.best_subset,
+                'appear_times': self.appear_times,
+                'data': self.data,
+            }, f)
 
     def remove_last(self):
         min_idx = None

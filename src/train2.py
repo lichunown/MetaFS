@@ -70,15 +70,6 @@ def final_test(selected_ids, iter=1, max_epoch=500):
     return res
 
 
-def callback(model: FeatureSelection, _callback_i):
-    if _callback_i % cfg.callback.wait == 0:
-        print(model.get_prob())
-        k_res = final_test(model.select(model.k), max_epoch=1000)
-        print(_callback_i, k_res)
-        return k_res
-    return {}
-
-
 def main():
     init_sys()
     dataset = load_dataset(cfg.dataset)
@@ -88,6 +79,7 @@ def main():
 
     train_loader, valid_loader = DataLoader(train_set, batch_size=cfg.model.sample_batch_size, shuffle=True), \
                                  DataLoader(valid_set, batch_size=cfg.model.sample_batch_size, shuffle=True)
+
     if not os.path.exists(cfg.model.save_path):
         os.makedirs(cfg.model.save_path)
 
@@ -103,19 +95,16 @@ def main():
                              weight_step_lr=cfg.model.weight_step_lr,
                              feature_step_lr=cfg.model.feature_step_lr,
                              weight_early_stop_patience=cfg.model.weight_early_stop_patience,
-                             feature_early_stop_patience=cfg.model.feature_early_stop_patience,
                              weight_early_stop_filter=cfg.model.weight_early_stop_filter,
-                             feature_early_stop_filter=cfg.model.feature_early_stop_filter,
                              device=device, LOG_DIR=cfg.model.save_path,
-                             is_callback=cfg.callback.is_callback, estimator_class=estimator_class)
+                             estimator_class=estimator_class)
 
     model.weight_step(max_iter=cfg.model.first_weight_max_iter,
                       subset_iter=cfg.model.weight_subset_iter,
-                      check_period=1, keep_best=cfg.get('model.first_weight_keep_best', False))
+                      check_period=1, keep_best=cfg.get('model.first_weight_keep_best', True))
     for i in range(cfg.model.max_iter - 1):
-        model.feat_step(max_iter=cfg.model.feat_max_iter, subsets_batch_size=512, batch_iter=3,
-                        callback=callback, keep_best=False)
-
+        model.feat_step(max_iter=cfg.model.feat_max_iter, subsets_batch_size=512, batch_iter=3, feat_min_err_rate=0.1)
+        model.search(cfg.model.search_iter, cfg.model.early_stop_search)
         model.weight_step(max_iter=cfg.model.weight_max_iter,
                           subset_iter=cfg.model.weight_subset_iter,
                           check_period=1, keep_best=cfg.get('model.iter_weight_keep_best', False))
@@ -124,7 +113,7 @@ def main():
                 'i': i,
                 'selected': [int(i) for i in model.select(cfg.model.select_k)],
                 'prob': [float(i) for i in model.get_prob()],
-                '_best_selected': [float(i) for i in model._best_selected],
+                '_best_selected': [float(i) for i in model.best_select.best_subset],
             }, f)
 
     model.feat_step(max_iter=cfg.model.end_feat_max_iter, subsets_batch_size=512, batch_iter=3,
