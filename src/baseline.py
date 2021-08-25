@@ -53,7 +53,7 @@ def main(args):
     init_sys()
     dataset = load_dataset(args.dataset)
     global train_set, valid_set
-    train_set, valid_set = dataset('train'), dataset('valid')
+    train_set, valid_set = dataset('train'), dataset(['valid1', 'valid2'])
 
     if args.dataset == 'Gisette':
         selected_nums = 50 

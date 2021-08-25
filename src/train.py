@@ -138,7 +138,8 @@ def main():
             '_best_selected': [float(i) for i in model._best_selected],
         }, f)
 
-    res_logger.update(cfg.dataset, cfg.model.save_path, {'selected_ids': model.select(cfg.model.select_k),
+    selected_ids = model.select(cfg.model.select_k)
+    res_logger.update(cfg.dataset, cfg.model.save_path, {'selected_ids': selected_ids,
                                                          "selected_len": len(selected_ids),
                                                          'best_selected': model._best_selected,
                                                          'best_selected_len': len(model._best_selected)})

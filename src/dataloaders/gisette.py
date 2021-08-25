@@ -10,7 +10,7 @@ import pickle as pk
 base_dir = os.path.join(os.path.split(__file__)[0], '../../data/gisette/')
 
 
-if not all([True, os.path.exists(os.path.join(base_dir, 'valid_data.npy')),
+if not all([True, os.path.exists(os.path.join(base_dir, 'valid1_data.npy')),
             os.path.exists(os.path.join(base_dir, 'test_label.npy'))]):
     base_dir = os.path.join(os.path.split(__file__)[0], '../../data/gisette/')
 
@@ -27,20 +27,27 @@ if not all([True, os.path.exists(os.path.join(base_dir, 'valid_data.npy')),
     data = data[idx]
     label = label[idx]
 
-    # split
-    train_data, eval_data, test_data = data[:int(0.5 * len(data))], data[int(0.5 * len(data)):int(0.8 * len(data))], \
-                                       data[int(0.8 * len(data)):]
-    train_label, eval_label, test_label = label[:int(0.5 * len(data))], label[int(0.5 * len(data)):int(0.8 * len(data))], \
-                                          label[int(0.8 * len(data)):]
+    # cut data
+    train_data, eval_data1, eval_data2, test_data = data[:int(0.5 * len(data))], data[int(0.5 * len(data)):int(0.65 * len(data))], \
+                                                    data[int(0.65 * len(data)):int(0.8 * len(data))], data[int(0.8 * len(data)):]
+    train_label, eval_label1, eval_label2, test_label = label[:int(0.5 * len(data))], label[int(0.5 * len(data)):int(0.65 * len(data))], \
+                                                        label[int(0.65 * len(data)):int(0.8 * len(data))], label[int(0.8 * len(data)):]
+
+    print(f'resplit data, the pos in data is: ({np.sum(train_label == 1)}, {np.sum(eval_label1 == 1)}, {np.sum(eval_label2 == 1)}, {np.sum(test_label == 1)})')
+    # train_data, train_label = expand_data(train_data, train_label)
 
     np.save(os.path.join(base_dir, 'train_data.npy'), train_data)
     np.save(os.path.join(base_dir, 'train_label.npy'), train_label)
 
-    np.save(os.path.join(base_dir, 'valid_data.npy'), eval_data)
-    np.save(os.path.join(base_dir, 'valid_label.npy'), eval_label)
+    np.save(os.path.join(base_dir, 'valid1_data.npy'), eval_data1)
+    np.save(os.path.join(base_dir, 'valid1_label.npy'), eval_label1)
+
+    np.save(os.path.join(base_dir, 'valid2_data.npy'), eval_data2)
+    np.save(os.path.join(base_dir, 'valid2_label.npy'), eval_label2)
 
     np.save(os.path.join(base_dir, 'test_data.npy'), test_data)
     np.save(os.path.join(base_dir, 'test_label.npy'), test_label)
+
 
 
 class Gisette(BaseDataset):
