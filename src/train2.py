@@ -66,7 +66,7 @@ def final_test(selected_ids, iter=1, max_epoch=500):
     test_valid_dataset = SelectedDataset(valid_set, select_ids=selected_ids)
     test_test_dataset = SelectedDataset(test_set, select_ids=selected_ids)
     res = ntimes_verification(iter, test_train_dataset, test_valid_dataset, test_test_dataset,
-                              tuple(cfg.model.test_FCN_layers), 1024, max_epoch)
+                              tuple(cfg.globals.test_FCN_layers), 1024, max_epoch)
     return res
 
 
@@ -75,71 +75,67 @@ def main():
     dataset = load_dataset(cfg.dataset)
     global train_set, valid_set, test_set
     res_logger = ResultLogging('MetaFS.yaml')
-    train_set, valid_set, test_set = dataset('train'), dataset('valid'), dataset('test')
+    train_set, valid_set, test_set = dataset('train'), dataset(['valid1', 'valid2']), dataset('test')
 
-    train_loader, valid_loader = DataLoader(train_set, batch_size=cfg.model.sample_batch_size, shuffle=True), \
-                                 DataLoader(valid_set, batch_size=cfg.model.sample_batch_size, shuffle=True)
+    train_loader, valid_loader = DataLoader(train_set, batch_size=cfg.globals.sample_batch_size, shuffle=True), \
+                                 DataLoader(valid_set, batch_size=cfg.globals.sample_batch_size, shuffle=True)
 
-    if not os.path.exists(cfg.model.save_path):
-        os.makedirs(cfg.model.save_path)
+    if not os.path.exists(cfg.globals.save_path):
+        os.makedirs(cfg.globals.save_path)
 
-    if cfg.get('model.no_meta', False):
+    if cfg.get('globals.no_meta', False):
         estimator_class = NormalEstimator
     else:
         estimator_class = MetaEstimator
-    print(cfg.get('model.no_meta'), estimator_class)
+    print(cfg.get('globals.no_meta'), estimator_class)
 
-    model = FeatureSelection(embedding_dims=cfg.model.embedding_dims,
-                             meta_dims=cfg.model.meta_dims, k=cfg.model.select_k,
+    model = FeatureSelection(embedding_dims=cfg.metafe.embedding_dims,
+                             meta_dims=cfg.metafe.meta_dims, k=cfg.globals.select_k,
                              train_loader=train_loader, valid_loader=valid_loader,
-                             weight_step_lr=cfg.model.weight_step_lr,
-                             feature_step_lr=cfg.model.feature_step_lr,
-                             weight_early_stop_patience=cfg.model.weight_early_stop_patience,
-                             weight_early_stop_filter=cfg.model.weight_early_stop_filter,
-                             device=device, LOG_DIR=cfg.model.save_path,
+                             weight_step_lr=cfg.metafe.step_lr,
+                             feature_step_lr=cfg.fss.step_lr,
+                             weight_early_stop_patience=cfg.metafe.early_stop_patience,
+                             weight_early_stop_filter=cfg.metafe.early_stop_filter,
+                             device=device, LOG_DIR=cfg.globals.save_path,
                              estimator_class=estimator_class)
 
-    model.weight_step(max_iter=cfg.model.first_weight_max_iter,
-                      subset_iter=cfg.model.weight_subset_iter,
-                      check_period=1, keep_best=cfg.get('model.first_weight_keep_best', True))
-    for i in range(cfg.model.max_iter - 1):
-        model.feat_step(max_iter=cfg.model.feat_max_iter, subsets_batch_size=512, batch_iter=3, feat_min_err_rate=0.1)
-        model.search(cfg.model.search_iter, cfg.model.early_stop_search)
-        model.weight_step(max_iter=cfg.model.weight_max_iter,
-                          subset_iter=cfg.model.weight_subset_iter,
-                          check_period=1, keep_best=cfg.get('model.iter_weight_keep_best', False))
-        with open(os.path.join(cfg.model.save_path, 'tmp.yaml'), 'w') as f:
+    model.weight_step(max_iter=cfg.metafe.pre_train_iter,
+                      subset_iter=cfg.metafe.subset_batch,
+                      check_period=1, keep_best=cfg.metafe.keep_best)
+    for i in range(cfg.globals.global_iter - 1):
+        model.feat_step(max_iter=cfg.fss.train_iter, subsets_batch_size=512, batch_iter=3, feat_min_err_rate=cfg.fss.min_err_rate)
+        model.search(cfg.search.search_iter, cfg.search.early_stop_search)
+        model.weight_step(max_iter=cfg.metafe.train_iter,
+                          subset_iter=cfg.metafe.subset_batch,
+                          check_period=1, keep_best=cfg.metafe.keep_best)
+
+        with open(os.path.join(cfg.globals.save_path, 'tmp.yaml'), 'w') as f:
             yaml.dump({
                 'i': i,
-                'selected': [int(i) for i in model.select(cfg.model.select_k)],
+                'selected': [int(i) for i in model.select()],
                 'prob': [float(i) for i in model.get_prob()],
                 '_best_selected': [float(i) for i in model.best_select.best_subset],
             }, f)
 
-    model.feat_step(max_iter=cfg.model.end_feat_max_iter, subsets_batch_size=512, batch_iter=3,
-                    callback=callback, keep_best=True)
+    model.search(cfg.search.final_search_iter, cfg.search.early_stop_search)
     model.save('model.pth')
 
-    with open(os.path.join(cfg.model.save_path, 'result.yaml'), 'w') as f:
+    with open(os.path.join(cfg.globals.save_path, 'result.yaml'), 'w') as f:
         yaml.dump({
-            'sorted': [int(i) for i in model.select(cfg.model.embedding_dims[0])],
-            'selected': [int(i) for i in model.select(cfg.model.select_k)],
+            'selected': [int(i) for i in model.select()],
             'prob': [float(i) for i in model.get_prob()],
-            '_best_selected': [float(i) for i in model._best_selected],
         }, f)
 
-    res_logger.update(cfg.dataset, cfg.model.save_path, {'selected_ids': model.select(cfg.model.select_k),
-                                                         "selected_len": len(selected_ids),
-                                                         'best_selected': model._best_selected,
-                                                         'best_selected_len': len(model._best_selected)})
+    res_logger.update(cfg.dataset, cfg.globals.save_path, {'selected_ids': model.select(),
+                                                         "selected_len": len(model.select())})
 
-    res = final_test(model.select(cfg.model.select_k), iter=30, max_epoch=10000)
-    res_logger.update(cfg.dataset, cfg.model.save_path, {'evaluation': {"result": res, "max_iter": 2000}})
+    res = final_test(model.select(), iter=30, max_epoch=10000)
+    res_logger.update(cfg.dataset, cfg.globals.save_path, {'evaluation': {"result": res, "max_iter": 2000}})
 
-    with open(os.path.join(cfg.model.save_path, 'results.yaml'), 'w') as f:
+    with open(os.path.join(cfg.globals.save_path, 'results.yaml'), 'w') as f:
         yaml.dump({
-            'sorted': [int(i) for i in model.select(cfg.model.embedding_dims[0])],
-            'selected': [int(i) for i in model.select(cfg.model.select_k)],
+            'sorted': [int(i) for i in model.select(cfg.metafe.embedding_dims[0])],
+            'selected': [int(i) for i in model.select(cfg.globals.select_k)],
             'prob': [float(i) for i in model.get_prob()],
             'test_iter30_10000': {k: float(v) for k, v in res.items()},
         }, f)
@@ -147,12 +143,9 @@ def main():
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--config', type=str, default='../model/forest.yaml')
+    parser.add_argument('--config', type=str)
     args = parser.parse_args()
-    for ignore_string in ['1352', '169']:
-        if ignore_string in args.config:
-            print(f"found name {args.config}, exit.")
-            exit(0)
+
     cfg.load_config(args.config)
-    cfg.save(os.path.join(cfg.model.save_path, 'config.yaml'))
+    cfg.save(os.path.join(cfg.globals.save_path, 'config.yaml'))
     main()

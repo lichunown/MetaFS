@@ -118,11 +118,14 @@ class MetaEstimator(nn.Module):
         self._dims = dims
         self._meta_dims = meta_dims
         self._meta_mlp = MetaMLP(self._dims, self._meta_dims)
-        self._loss = loss_fn(reduction='none')
+        self._loss = loss_fn(reduction='mean')
 
     def forward(self, x, y, selects):
-        x = self._meta_mlp(x, selects)
-        return self._loss(x, y), x
+        _x = torch.zeros_like(x)
+        _x[:, selects] = x[:, selects]
+
+        _x = self._meta_mlp(_x, selects)
+        return self._loss(_x, y), _x
 
 
 class NormalEstimator(nn.Module):
@@ -134,5 +137,8 @@ class NormalEstimator(nn.Module):
         self._loss = loss_fn(reduction='none')
 
     def forward(self, x, y, selects=None):
-        x = self._mlp(x)
-        return self._loss(x, y), x
+        _x = torch.zeros_like(x)
+        _x[:, selects] = x[:, selects]
+
+        _x = self._mlp(_x)
+        return self._loss(_x, y), _x

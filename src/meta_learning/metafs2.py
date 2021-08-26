@@ -49,8 +49,8 @@ class FeatureSelection(object):
         self.metafe = estimator_class(embedding_dims, meta_dims, loss_fn).to(device)
         self.fss = FSS(embedding_dims[0])
 
-        self.weight_optim = torch.optim.Adam(self.metafe.weight_params(), lr=weight_step_lr)
-        self.feature_optim = torch.optim.RMSprop(self.fss.feat_params(), lr=feature_step_lr)
+        self.weight_optim = torch.optim.Adam(self.metafe.parameters(), lr=weight_step_lr)
+        self.feature_optim = torch.optim.RMSprop(self.fss.parameters(), lr=feature_step_lr)
 
         self.train_loader = train_loader
         self.valid_loader = valid_loader
@@ -72,9 +72,11 @@ class FeatureSelection(object):
 
         self.best_select = BestSubset()
 
-    def search_ones(self):
+    def search_ones(self, select=None):
         metric = Metric()
-        select = self.fss.sample_subsets(self.k, 1)[0]
+
+        if select is None:
+            select = self.fss.sample_subsets(self.k, 1)[0]
 
         for _ in range(max(1, self.eval_sampler.loader_length)):
             x, y = self.eval_sampler.get()
@@ -89,11 +91,13 @@ class FeatureSelection(object):
         return self.best_select.appear_times, metric
 
     def search(self, max_iter, early_stop_search=10000):
+        self.search_ones(self.sorted_idx()[:self.k])
         for i in range(max_iter):
             appear_times, metric = self.search_ones()
             if appear_times > early_stop_search:
                 break
-            if (i + 1) % 50 == 0:
+            if (i + 1) % 100 == 0:
+                print(f'{i}/{max_iter} searching: best score: {self.best_select.best_score},  appear_times:{appear_times}')
                 self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
         self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
@@ -152,14 +156,15 @@ class FeatureSelection(object):
 
             self._update_metric('feat_train', metric, f"{i}/{max_iter}", counter='feat')
 
-            test_samples = self.fss.sample_subsets(self.k, 1000)
-            differ_rate = count_subsets(test_samples) / 1000
-            self.log_writer.append('feat_train', update=False, counter='feat', differ_rate=differ_rate)
-            print('feat_differ_rate:', differ_rate)
             self.feat_print()
 
-            if differ_rate < feat_min_err_rate:
-                return
+            if (self._feat_step_i + 1) % 100 == 0:
+                test_samples = self.fss.sample_subsets(self.k, 1000)
+                differ_rate = count_subsets(test_samples) / 1000
+                self.log_writer.append('feat_train', update=False, counter='feat', differ_rate=differ_rate)
+                print('feat_differ_rate:', differ_rate)
+                if differ_rate < feat_min_err_rate:
+                    return
 
     def weight_step(self, max_iter=1000, subset_iter=34, check_period=1, keep_best=False):
         check_period = max(1, int(check_period * self.train_sampler.loader_length / subset_iter))
@@ -172,6 +177,7 @@ class FeatureSelection(object):
                 x, y = self.train_sampler.get()
                 selected = self.fss.sample_subsets(self.k, 1)[0]
                 loss, pred = self.metafe.forward(x, y, selected)
+                # loss = loss.mean()
                 loss.backward()
                 metric.update(loss, pred, y)
             self.weight_optim.step()
@@ -226,8 +232,8 @@ class FeatureSelection(object):
         _sorted_idx = [idx for prob, idx in sorted_prob]
         return _sorted_idx
 
-    def select(self, n):
-        return self.sorted_idx()[:n]
+    def select(self):
+        return self.best_select.best_subset
 
     def get_prob(self):
         return self.fss.get_prob()
