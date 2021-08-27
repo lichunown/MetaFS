@@ -91,7 +91,7 @@ def main(args):
         end_dim = 7 if args.dataset =='Forest' else 2
         
         res = ntimes_verification(30, train_dataset, valid_dataset, test_dataset,
-                                  (len(selected_ids), 128, 64, 32, end_dim), 1024, args.max_iter, device=args.device)
+                                  (len(selected_ids), 64, 32, end_dim), 1024, args.max_iter, device=args.device)
         print(selector.__class__.__name__, res)
 
         log.update(args.dataset, selector.__class__.__name__, {'evaluation': {"result": res, "max_iter": args.max_iter}})

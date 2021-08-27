@@ -64,6 +64,7 @@ class FeatureSelection(object):
 
         self._feat_step_i = 0
         self._weight_step_i = 0
+        self._search_step_i = 0
 
         if weight_early_stop_patience is None:
             self.weight_early_stop = None
@@ -90,15 +91,21 @@ class FeatureSelection(object):
                                best_f1=self.best_select.best_score)
         return self.best_select.appear_times, metric
 
-    def search(self, max_iter, early_stop_search=10000):
+    def search(self, max_iter, early_stop_search=10000, test_callback=None):
         self.search_ones(self.sorted_idx()[:self.k])
         for i in range(max_iter):
+            self._search_step_i += 1
             appear_times, metric = self.search_ones()
             if appear_times > early_stop_search:
                 break
-            if (i + 1) % 100 == 0:
+            if self._search_step_i % 100 == 0:
                 print(f'{i}/{max_iter} searching: best score: {self.best_select.best_score},  appear_times:{appear_times}')
                 self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
+            if test_callback is not None and self._search_step_i % 1000 == 0:
+                test_res = test_callback(self.best_select.best_subset)
+                print(f'{i}/{max_iter} searching test: {test_res}')
+                self.log_writer.append(type='search', update=False, counter='search',
+                                       test_callback=test_res)
         self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
     def evaluate_select(self, select):

@@ -1,0 +1,39 @@
+---
+sys:
+  seed: 2
+  device: 'cuda'
+
+dataset: P53
+
+globals:
+  save_path: ../param/metafs2/p53
+  no_meta: False
+  test_FCN_layers: [100, 64, 32, 2]
+  sample_batch_size: 128
+  select_k: 100
+
+  global_iter: 100
+
+
+metafe:
+  meta_dims: 128
+  embedding_dims: [5408, 64, 32, 2]
+  step_lr: 0.001
+  early_stop_patience: 300
+  early_stop_filter: 0.6
+  keep_best: True
+
+  subset_batch: 34
+
+  pre_train_iter: 2500
+  train_iter: 100
+
+fss:
+  step_lr: 0.1
+  train_iter: 100
+  min_err_rate: 0.1
+
+search:
+  search_iter: 1000
+  early_stop_search: 50000
+  final_search_iter: 1000000

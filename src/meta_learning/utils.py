@@ -13,18 +13,17 @@ def is_same_subset(sub1, sub2):
 def count_subsets(subsets):
     if isinstance(subsets, torch.Tensor):
         subsets = subsets.detach().cpu().numpy().tolist()
+    subsets = [tuple(subset) for subset in subsets]
+    return len(set(subsets))
 
-    diff_array = np.ones(len(subsets)) * np.nan
-    diff_array[0] = 0
-
-    for i in range(1, len(subsets)):
-        for j in set(list(diff_array[:i].astype('int'))):
-            if is_same_subset(subsets[i], subsets[j]):
-                diff_array[i] = diff_array[j]
-                break
-        if np.isnan(diff_array[i]):
-            diff_array[i] = i
-    return len(set(list(diff_array)))
+    # for i in range(1, len(subsets)):
+    #     for j in set(list(diff_array[:i].astype('int'))):
+    #         if is_same_subset(subsets[i], subsets[j]):
+    #             diff_array[i] = diff_array[j]
+    #             break
+    #     if np.isnan(diff_array[i]):
+    #         diff_array[i] = i
+    # return len(set(list(diff_array)))
 
 
 class BestSubset(object):
@@ -37,14 +36,23 @@ class BestSubset(object):
         self.subset_cache = subset_cache
         self.score_cache = score_cache
 
+    def _change_data(self, data):
+        if isinstance(data, dict):
+            return {k: self._change_data(v) for k, v in data.items()}
+        if isinstance(data, list):
+            return [self._change_data(item) for item in data]
+        if isinstance(data, np.ndarray) or isinstance(data, np.number):
+            return data.tolist()
+        return data
+
     def save(self, path):
         with open(path, 'w') as f:
-            yaml.dump({
+            yaml.dump(self._change_data({
                 'best_score': self.best_score,
                 'best_subset': self.best_subset,
                 'appear_times': self.appear_times,
                 'data': self.data,
-            }, f)
+            }), f)
 
     def remove_last(self):
         min_idx = None

@@ -127,7 +127,7 @@ def main():
         }, f)
 
     res_logger.update(cfg.dataset, cfg.globals.save_path, {'selected_ids': model.select(),
-                                                         "selected_len": len(model.select())})
+                                                           "selected_len": len(model.select())})
 
     res = final_test(model.select(), iter=30, max_epoch=10000)
     res_logger.update(cfg.dataset, cfg.globals.save_path, {'evaluation': {"result": res, "max_iter": 2000}})

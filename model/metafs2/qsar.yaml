@@ -1,14 +1,14 @@
 ---
 sys:
   seed: 2
-  device: 'cuda:1'
+  device: 'cuda'
 
 dataset: QSAR
 
 globals:
   save_path: ../param/metafs2/qsar
   no_meta: False
-  test_FCN_layers: [100, 128, 64, 32, 2]
+  test_FCN_layers: [100, 64, 32, 2]
   sample_batch_size: 128
   select_k: 100
 
