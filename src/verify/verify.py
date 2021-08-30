@@ -32,11 +32,11 @@ def verification(train_dataset, valid_dataset, test_dataset, hidden_layers, batc
     # train_set, eval_set = dataset.shuffle().cut(0.8)
     # test_set = test_dataset
 
-    net = MLP(*hidden_layers, act_class=nn.LeakyReLU)
+    net = MLP(*hidden_layers, act_class=nn.LeakyReLU, dropout=0.)
     trainer = ForwardTrainer(net, nn.CrossEntropyLoss(),
-                             optimizer=torch.optim.Adam(net.parameters()),
+                             optimizer=torch.optim.Adam(net.parameters(), lr=1e-3, weight_decay=0.001),
                              callbacks=[
-                                 EarlyStopping(patience=20, restore_best_weights=True),
+                                 EarlyStopping(patience=30, restore_best_weights=True),
                                  # Checkpoint('./log', save_weight_only=False),
                                  LogWriter(str(train_dataset), verbose=verbose),
                              ], epoch_metrics=[F1(average='macro'), precision, recall],

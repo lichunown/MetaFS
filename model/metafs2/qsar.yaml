@@ -6,7 +6,7 @@ sys:
 dataset: QSAR
 
 globals:
-  save_path: ../param/metafs2/qsar
+  save_path: ../params/qsar
   no_meta: False
   test_FCN_layers: [100, 64, 32, 2]
   sample_batch_size: 128
@@ -29,7 +29,7 @@ metafe:
   train_iter: 100
 
 fss:
-  step_lr: 0.1
+  step_lr: 0.2
   train_iter: 100
   min_err_rate: 0.1
 

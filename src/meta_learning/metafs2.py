@@ -11,6 +11,7 @@ from src.util.metric import Metric
 from src.util.utils import EarlyStopping, DataLoaderSampler
 import sys
 import math
+import copy
 
 
 class FSS(nn.Module):
@@ -32,7 +33,7 @@ class FSS(nn.Module):
 
 class FeatureSelection(object):
     def __init__(self, embedding_dims, meta_dims, k,
-                 train_loader, valid_loader,
+                 train_loader, valid_loader, test_loader,
                  weight_step_lr=0.001, feature_step_lr=0.01,
                  weight_early_stop_patience=-1, weight_early_stop_filter=0,
                  device=None, LOG_DIR='log/', loss_fn=nn.CrossEntropyLoss,
@@ -49,13 +50,16 @@ class FeatureSelection(object):
         self.metafe = estimator_class(embedding_dims, meta_dims, loss_fn).to(device)
         self.fss = FSS(embedding_dims[0])
 
+        self.weight_step_lr = weight_step_lr
         self.weight_optim = torch.optim.Adam(self.metafe.parameters(), lr=weight_step_lr)
         self.feature_optim = torch.optim.RMSprop(self.fss.parameters(), lr=feature_step_lr)
 
         self.train_loader = train_loader
         self.valid_loader = valid_loader
+        self.test_loader = test_loader
         self.train_sampler = DataLoaderSampler(train_loader, device)
         self.eval_sampler = DataLoaderSampler(valid_loader, device)
+        self.test_sampler = DataLoaderSampler(test_loader, device)
 
         self.k = k
         self.n = embedding_dims[0]
@@ -72,6 +76,12 @@ class FeatureSelection(object):
             self.weight_early_stop = EarlyStopping(self.metafe, weight_early_stop_patience, weight_early_stop_filter)
 
         self.best_select = BestSubset()
+        self._init_metafe_weights = copy.deepcopy(self.metafe.state_dict())
+
+    def reset_metafe(self):
+        self.weight_early_stop.reset()
+        self.metafe.load_state_dict(self._init_metafe_weights)
+        self.weight_optim = torch.optim.Adam(self.metafe.parameters(), lr=self.weight_step_lr)
 
     def search_ones(self, select=None):
         metric = Metric()
@@ -91,7 +101,7 @@ class FeatureSelection(object):
                                best_f1=self.best_select.best_score)
         return self.best_select.appear_times, metric
 
-    def search(self, max_iter, early_stop_search=10000, test_callback=None):
+    def search(self, max_iter, early_stop_search=10000):
         self.search_ones(self.sorted_idx()[:self.k])
         for i in range(max_iter):
             self._search_step_i += 1
@@ -101,21 +111,28 @@ class FeatureSelection(object):
             if self._search_step_i % 100 == 0:
                 print(f'{i}/{max_iter} searching: best score: {self.best_select.best_score},  appear_times:{appear_times}')
                 self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
-            if test_callback is not None and self._search_step_i % 1000 == 0:
-                test_res = test_callback(self.best_select.best_subset)
+
+            if self._search_step_i % 100 == 0:
+                test_res = self.test_select(self.best_select.best_subset)
                 print(f'{i}/{max_iter} searching test: {test_res}')
                 self.log_writer.append(type='search', update=False, counter='search',
-                                       test_callback=test_res)
+                                       **{k+'_test': v for k, v in test_res.items()})
         self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
-    def evaluate_select(self, select):
+    def _forward_select(self, dataloader, select):
         metric = Metric()
-        for _ in range(max(1, self.eval_sampler.loader_length)):
+        for _ in dataloader:
             x, y = self.eval_sampler.get()
             with torch.no_grad():
                 loss, pred = self.metafe.forward(x, y, select)
             metric.update(loss, pred, y)
         return metric
+
+    def evaluate_select(self, select):
+        return self._forward_select(self.valid_loader, select)
+
+    def test_select(self, select):
+        return self._forward_select(self.test_loader, select)
 
     def evaluate(self, sample_subset_num=10, update=True):
         metric = Metric()

@@ -18,6 +18,14 @@ class Metric(object):
 		self._data['pred'].append(pred)
 		self._data['label'].append(label.detach().cpu().numpy())
 
+	def items(self):
+		return {
+			'loss': self.loss(),
+			'f1': self.f1(),
+			'precision': self.precision(),
+			'recall': self.recall(),
+		}
+
 	@property
 	def count(self):
 		return np.sum(self._data['_n'])
