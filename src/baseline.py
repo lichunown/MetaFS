@@ -7,7 +7,6 @@ import numpy as np
 import torch
 import torch.nn as nn
 from src.config import config as cfg
-from src.meta_learning.model import FeatureSelection
 from trainer.utils import DatasetShell
 from src.util.utils import DataLoaderSampler
 from torch.utils.data import DataLoader
@@ -56,9 +55,10 @@ def main(args):
     train_set, valid_set = dataset('train'), dataset(['valid1', 'valid2'])
 
     if args.dataset == 'Gisette':
-        selected_nums = 50 
-        selectors = [FClassif(50), MutualInfoClassif(50), MRMRSelect(), Lasso(C=0.1), DTRFESelect(50, step=50), SelectAll(),
+        selected_nums = 100
+        selectors = [FClassif(100), MutualInfoClassif(100), MRMRSelect(), Lasso(C=0.1), DTRFESelect(100, step=50), SelectAll(),
                      AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.05)]
+
     elif args.dataset == 'P53':
         selected_nums = 100  
         selectors = [FClassif(100), MutualInfoClassif(100),
@@ -76,9 +76,6 @@ def main(args):
         
         selector.fit(train_set.data, train_set.label, valid_set.data, valid_set.label)
         selected_ids = selector.select(selected_nums)
-
-        # with open(f'./{train_set.__class__.__name__}_baselines_select.txt', 'a+') as f:
-        #     f.write(f'{selector.__class__.__name__}: {selected_ids}\n')
 
         log = ResultLogging('baselines.yaml')
         log.update(args.dataset, selector.__class__.__name__,
