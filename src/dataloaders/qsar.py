@@ -7,7 +7,7 @@ from src.dataloaders.utils import load_sparse_data, load_data, to_sparse_bin_dat
 
 base_dir = os.path.join(os.path.split(__file__)[0], '../../data/qsar/')
 
-if not all([True, os.path.exists(os.path.join(base_dir, 'valid_data.npy')),
+if not all([False, os.path.exists(os.path.join(base_dir, 'valid_data.npy')),
             os.path.exists(os.path.join(base_dir, 'test_label.npy'))]):
     data = pd.read_csv(os.path.join(base_dir, 'qsar_oral_toxicity.csv'), sep=';', header=None)
     label = np.array(data[[1024]].squeeze().apply(lambda x: 0 if x == 'negative' else 1))
@@ -19,10 +19,10 @@ if not all([True, os.path.exists(os.path.join(base_dir, 'valid_data.npy')),
     data = data[idx]
     label = label[idx]
     # split
-    train_data, eval_data1, eval_data2, test_data = data[:int(0.5 * len(data))], data[int(0.5 * len(data)):int(0.65 * len(data))], \
-                                                    data[int(0.65 * len(data)):int(0.8 * len(data))], data[int(0.8 * len(data)):]
-    train_label, eval_label1, eval_label2, test_label = label[:int(0.5 * len(data))], label[int(0.5 * len(data)):int(0.65 * len(data))], \
-                                                        label[int(0.65 * len(data)):int(0.8 * len(data))], label[int(0.8 * len(data)):]
+    train_data, eval_data1, eval_data2, test_data = data[:int(0.7 * len(data))], data[int(0.7 * len(data)):int(0.8 * len(data))], \
+                                                    data[int(0.8 * len(data)):int(0.85 * len(data))], data[int(0.85 * len(data)):]
+    train_label, eval_label1, eval_label2, test_label = label[:int(0.7 * len(data))], label[int(0.7 * len(data)):int(0.8 * len(data))], \
+                                                        label[int(0.8 * len(data)):int(0.85 * len(data))], label[int(0.85 * len(data)):]
 
     print(f'resplit data, the pos in data is: ({np.sum(train_label == 1)}, {np.sum(eval_label1 == 1)}, {np.sum(eval_label2 == 1)}, {np.sum(test_label == 1)})')
     train_data, train_label = expand_data(train_data, train_label)
