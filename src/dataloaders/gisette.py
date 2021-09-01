@@ -10,7 +10,7 @@ import pickle as pk
 base_dir = os.path.join(os.path.split(__file__)[0], '../../data/gisette/')
 
 
-if not all([True, os.path.exists(os.path.join(base_dir, 'valid1_data.npy')),
+if not all([os.path.exists(os.path.join(base_dir, 'valid1_data.npy')),
             os.path.exists(os.path.join(base_dir, 'test_label.npy'))]):
     base_dir = os.path.join(os.path.split(__file__)[0], '../../data/gisette/')
 

@@ -1,0 +1,40 @@
+---
+sys:
+  seed: 2
+  device: 'cuda'
+
+dataset: QSAR
+
+globals:
+  save_path: ../params/qsar_reset2
+  no_meta: False
+  test_FCN_layers: [100, 64, 32, 2]
+  sample_batch_size: 128
+  select_k: 100
+
+  global_iter: 5
+
+
+metafe:
+  meta_dims: 128
+  embedding_dims: [1024, 64, 32, 2]
+  step_lr: 0.0003
+  early_stop_patience: 100
+  early_stop_filter: 0.6
+  keep_best: Trues
+  reset_after_iteration: True
+
+  subset_batch: 34
+
+  pre_train_iter: 2500
+  train_iter: 2500
+
+fss:
+  step_lr: 1
+  train_iter: 1000
+  min_err_rate: 0.1
+
+search:
+  search_iter: 100
+  early_stop_search: 5000
+  final_search_iter: 1000000

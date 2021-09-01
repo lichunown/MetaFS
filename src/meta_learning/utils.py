@@ -31,7 +31,7 @@ class BestSubset(object):
         self.data = []
         self.best_score = -np.inf
         self.best_subset = None
-        self.appear_times = 0
+        self.non_appear_times = 0
 
         self.subset_cache = subset_cache
         self.score_cache = score_cache
@@ -50,7 +50,7 @@ class BestSubset(object):
             yaml.dump(self._change_data({
                 'best_score': self.best_score,
                 'best_subset': self.best_subset,
-                'appear_times': self.appear_times,
+                'appear_times': self.non_appear_times,
                 'data': self.data,
             }), f)
 
@@ -66,7 +66,9 @@ class BestSubset(object):
             self.data.pop(min_idx)
 
     def _update_best_subset(self, subset, scores):
+        self.non_appear_times += 1
         if np.mean(scores) >= self.best_score:
+            self.non_appear_times = 0
             self.best_subset = subset
             self.best_score = np.mean(scores)
             return self.best_score
@@ -78,10 +80,8 @@ class BestSubset(object):
         for _saved_subset, scores in self.data:
             if subset == _saved_subset:
                 scores.append(score)
-                self.appear_times += 1
                 return self._update_best_subset(subset, scores)
 
-        self.appear_times = 0
         scores = deque(maxlen=self.score_cache)
         scores.append(score)
         self.data.append((subset, scores))

@@ -7,7 +7,7 @@ from src.dataloaders.utils import load_sparse_data, load_data, to_sparse_bin_dat
 
 base_dir = os.path.join(os.path.split(__file__)[0], '../../data/qsar/')
 
-if not all([True, os.path.exists(os.path.join(base_dir, 'valid_data.npy')),
+if not all([os.path.exists(os.path.join(base_dir, 'valid1_data.npy')),
             os.path.exists(os.path.join(base_dir, 'test_label.npy'))]):
     data = pd.read_csv(os.path.join(base_dir, 'qsar_oral_toxicity.csv'), sep=';', header=None)
     label = np.array(data[[1024]].squeeze().apply(lambda x: 0 if x == 'negative' else 1))

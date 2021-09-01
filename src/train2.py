@@ -91,7 +91,7 @@ def main():
 
     model = FeatureSelection(embedding_dims=cfg.metafe.embedding_dims,
                              meta_dims=cfg.metafe.meta_dims, k=cfg.globals.select_k,
-                             train_loader=train_loader, valid_loader=valid_loader, test_loader=valid2_loader,
+                             train_loader=train_loader, valid_loader=valid_loader, test_loader=test_set,
                              weight_step_lr=cfg.metafe.step_lr,
                              feature_step_lr=cfg.fss.step_lr,
                              weight_early_stop_patience=cfg.metafe.early_stop_patience,
@@ -103,10 +103,14 @@ def main():
                       subset_iter=cfg.metafe.subset_batch,
                       check_period=1, keep_best=cfg.metafe.keep_best)
     for i in range(cfg.globals.global_iter - 1):
-        model.feat_step(max_iter=cfg.fss.train_iter, subsets_batch_size=512, batch_iter=3, feat_min_err_rate=cfg.fss.min_err_rate)
+        print(f'Global_iter: {i+1}/{cfg.globals.global_iter}')
+        model.feat_step(max_iter=cfg.fss.train_iter, subsets_batch_size=512, batch_iter=3,
+                        feat_min_err_rate=cfg.fss.min_err_rate)
+        print(f'Global_iter: {i + 1}/{cfg.globals.global_iter}')
         model.search(cfg.search.search_iter, cfg.search.early_stop_search)
         if cfg.get('metafe.reset_after_iteration', False):
             model.reset_metafe()
+        print(f'Global_iter: {i + 1}/{cfg.globals.global_iter}')
         model.weight_step(max_iter=cfg.metafe.train_iter,
                           subset_iter=cfg.metafe.subset_batch,
                           check_period=1, keep_best=cfg.metafe.keep_best)

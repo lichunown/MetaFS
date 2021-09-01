@@ -23,7 +23,7 @@ if not os.path.exists(os.path.join(base_dir, 'K9_process.data')):
     f.close()
 
 
-if not all([True, os.path.exists(os.path.join(base_dir, 'valid1_data.npy')),
+if not all([os.path.exists(os.path.join(base_dir, 'valid1_data.npy')),
             os.path.exists(os.path.join(base_dir, 'test_label.npy'))]):
 
     data = pd.read_csv(os.path.join(base_dir, 'K9_process.data'), header=None, engine='c')

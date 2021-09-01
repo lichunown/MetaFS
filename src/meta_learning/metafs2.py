@@ -79,6 +79,7 @@ class FeatureSelection(object):
         self._init_metafe_weights = copy.deepcopy(self.metafe.state_dict())
 
     def reset_metafe(self):
+        print('................weight reset...........')
         self.weight_early_stop.reset()
         self.metafe.load_state_dict(self._init_metafe_weights)
         self.weight_optim = torch.optim.Adam(self.metafe.parameters(), lr=self.weight_step_lr)
@@ -97,12 +98,19 @@ class FeatureSelection(object):
 
         self.best_select.append(select, metric.f1())
         self.log_writer.append(type='search', update=True, counter='search',
-                               non_appears=self.best_select.appear_times,
+                               non_appears=self.best_select.non_appear_times,
                                best_f1=self.best_select.best_score)
-        return self.best_select.appear_times, metric
+        return self.best_select.non_appear_times, metric
 
     def search(self, max_iter, early_stop_search=10000):
-        self.search_ones(self.sorted_idx()[:self.k])
+        appear_times, metric = self.search_ones(self.sorted_idx()[:self.k])
+        self.log_writer.append(type='search', update=False, counter='search',
+                               **{'f1_topk': metric.f1(), 'loss': metric.loss()})
+
+        test_res = self.test_select(self.sorted_idx()[:self.k])
+        self.log_writer.append(type='search', update=False, counter='search',
+                               **{k + '_topktest': v for k, v in test_res.dict().items()})
+
         for i in range(max_iter):
             self._search_step_i += 1
             appear_times, metric = self.search_ones()
@@ -116,7 +124,7 @@ class FeatureSelection(object):
                 test_res = self.test_select(self.best_select.best_subset)
                 print(f'{i}/{max_iter} searching test: {test_res}')
                 self.log_writer.append(type='search', update=False, counter='search',
-                                       **{k+'_test': v for k, v in test_res.items()})
+                                       **{k+'_test': v for k, v in test_res.dict().items()})
         self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
     def _forward_select(self, dataloader, select):
