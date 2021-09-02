@@ -28,10 +28,10 @@ if not all([os.path.exists(os.path.join(base_dir, 'valid1_data.npy')),
     label = label[idx]
 
     # cut data
-    train_data, eval_data1, eval_data2, test_data = data[:int(0.5 * len(data))], data[int(0.5 * len(data)):int(0.65 * len(data))], \
-                                                    data[int(0.65 * len(data)):int(0.8 * len(data))], data[int(0.8 * len(data)):]
-    train_label, eval_label1, eval_label2, test_label = label[:int(0.5 * len(data))], label[int(0.5 * len(data)):int(0.65 * len(data))], \
-                                                        label[int(0.65 * len(data)):int(0.8 * len(data))], label[int(0.8 * len(data)):]
+    train_data, eval_data1, eval_data2, test_data = data[:int(0.7 * len(data))], data[int(0.7 * len(data)):int(0.8 * len(data))], \
+                                                    data[int(0.8 * len(data)):int(0.85 * len(data))], data[int(0.85 * len(data)):]
+    train_label, eval_label1, eval_label2, test_label = label[:int(0.7 * len(data))], label[int(0.7 * len(data)):int(0.8 * len(data))], \
+                                                        label[int(0.8 * len(data)):int(0.85 * len(data))], label[int(0.85 * len(data)):]
 
     print(f'resplit data, the pos in data is: ({np.sum(train_label == 1)}, {np.sum(eval_label1 == 1)}, {np.sum(eval_label2 == 1)}, {np.sum(test_label == 1)})')
     # train_data, train_label = expand_data(train_data, train_label)

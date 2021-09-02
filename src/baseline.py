@@ -56,27 +56,34 @@ def main(args):
 
     if args.dataset == 'Gisette':
         selected_nums = 100
-        selectors = [FClassif(100), MutualInfoClassif(100), MRMRSelect(), Lasso(C=0.1), DTRFESelect(100, step=50), SelectAll(),
-                     AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.05)]
+        selectors = [Lasso(C=0.03),
+                     # FClassif(100), MutualInfoClassif(100), MRMRSelect(), , DTRFESelect(100, step=50), SelectAll(),
+                     # AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.05)
+                     ]
 
     elif args.dataset == 'P53':
         selected_nums = 100  
-        selectors = [FClassif(100), MutualInfoClassif(100),
-                     MRMRSelect(), Lasso(C=0.1), DTRFESelect(100, step=60),
-                     SelectAll(), AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.1)]
+        selectors = [
+            # FClassif(100), MutualInfoClassif(100),
+            #          MRMRSelect(),
+            Lasso(C=0.02)]
+            # DTRFESelect(100, step=60),
+            #          SelectAll(), AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.1)]
     elif args.dataset == 'QSAR':
         selected_nums = 100  
-        selectors = [FClassif(100), MutualInfoClassif(100), MRMRSelect(), Lasso(C=0.1), DTRFESelect(100, step=10), SelectAll(),
-                     AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.1)]
+        selectors = [Lasso(C=0.08)]
+                       # FClassif(100), MutualInfoClassif(100), MRMRSelect(), DTRFESelect(100, step=10), SelectAll(),
+                     # AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.1)]
     else:
         raise ValueError(f'dataset name {args.dataset} not found.')
     
     for selector in selectors:
         init_sys()
-        
+        print(f'{selector.__class__.__name__}:')
         selector.fit(train_set.data, train_set.label, valid_set.data, valid_set.label)
         selected_ids = selector.select(selected_nums)
 
+        print(f'selected: {len(selected_ids)}')
         log = ResultLogging('baselines.yaml')
         log.update(args.dataset, selector.__class__.__name__,
                    {'selected_ids': selected_ids, "selected_len": len(selected_ids)})
@@ -88,7 +95,7 @@ def main(args):
         end_dim = 7 if args.dataset =='Forest' else 2
         
         res = ntimes_verification(30, train_dataset, valid_dataset, test_dataset,
-                                  (len(selected_ids), 64, 32, end_dim), 1024, args.max_iter, device=args.device)
+                                  (len(selected_ids), 128, 64, 32, end_dim), 1024, args.max_iter, device=args.device)
         print(selector.__class__.__name__, res)
 
         log.update(args.dataset, selector.__class__.__name__, {'evaluation': {"result": res, "max_iter": args.max_iter}})
