@@ -76,9 +76,11 @@ def main():
     global train_set, valid_set, test_set
     res_logger = ResultLogging('MetaFS.yaml')
     train_set, valid_set, test_set = dataset('train'), dataset(['valid1', 'valid2']), dataset('test')
-
+    # train_set, valid_set, test_set = dataset('train'), dataset('valid1'), dataset('valid2')
+    # final_test_set = dataset('test')
     train_loader, valid_loader = DataLoader(train_set, batch_size=cfg.globals.sample_batch_size, shuffle=True), \
                                  DataLoader(valid_set, batch_size=cfg.globals.sample_batch_size, shuffle=True)
+    final_test_loader = DataLoader(test_set, batch_size=cfg.globals.sample_batch_size, shuffle=True)
 
     if not os.path.exists(cfg.globals.save_path):
         os.makedirs(cfg.globals.save_path)
@@ -123,7 +125,7 @@ def main():
                 '_best_selected': [float(i) for i in model.best_select.best_subset],
             }, f)
 
-    model.search(cfg.search.final_search_iter, cfg.search.early_stop_search)
+    model.search(cfg.search.final_search_iter, cfg.search.early_stop_search, final_test_loader)
     model.save('model.pth')
 
     with open(os.path.join(cfg.globals.save_path, 'result.yaml'), 'w') as f:
@@ -140,8 +142,7 @@ def main():
 
     with open(os.path.join(cfg.globals.save_path, 'results.yaml'), 'w') as f:
         yaml.dump({
-            'sorted': [int(i) for i in model.select(cfg.metafe.embedding_dims[0])],
-            'selected': [int(i) for i in model.select(cfg.globals.select_k)],
+            'selected': [int(i) for i in model.select()],
             'prob': [float(i) for i in model.get_prob()],
             'test_iter30_10000': {k: float(v) for k, v in res.items()},
         }, f)

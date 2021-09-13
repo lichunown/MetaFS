@@ -76,6 +76,8 @@ class FeatureSelection(object):
             self.weight_early_stop = EarlyStopping(self.metafe, weight_early_stop_patience, weight_early_stop_filter)
 
         self.best_select = BestSubset()
+        self.kfirst_best_select = BestSubset()
+
         self._init_metafe_weights = copy.deepcopy(self.metafe.state_dict())
 
     def reset_metafe(self):
@@ -102,8 +104,10 @@ class FeatureSelection(object):
                                best_f1=self.best_select.best_score)
         return self.best_select.non_appear_times, metric
 
-    def search(self, max_iter, early_stop_search=10000):
+    def search(self, max_iter, early_stop_search=10000, final_test_loader=None):
         appear_times, metric = self.search_ones(self.sorted_idx()[:self.k])
+        self.kfirst_best_select.append(self.sorted_idx()[:self.k], metric.f1())
+
         self.log_writer.append(type='search', update=False, counter='search',
                                **{'f1_topk': metric.f1(), 'loss': metric.loss()})
 
@@ -125,6 +129,12 @@ class FeatureSelection(object):
                 print(f'{i}/{max_iter} searching test: {test_res}')
                 self.log_writer.append(type='search', update=False, counter='search',
                                        **{k+'_test': v for k, v in test_res.dict().items()})
+                if final_test_loader is not None:
+                    final_test_res = self.test_select(self.best_select.best_subset, final_test_loader)
+                    self.log_writer.append(type='search', update=False, counter='search',
+                                        **{k+'_test_final': v for k, v in final_test_res.dict().items()})
+
+        self.kfirst_best_select.save(os.path.join(self.LOG_DIR, 'search_kb_result.yaml'))
         self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
     def _forward_select(self, dataloader, select):
@@ -139,8 +149,10 @@ class FeatureSelection(object):
     def evaluate_select(self, select):
         return self._forward_select(self.valid_loader, select)
 
-    def test_select(self, select):
-        return self._forward_select(self.test_loader, select)
+    def test_select(self, select, loader=None):
+        if loader is None:
+            loader = self.test_loader
+        return self._forward_select(loader, select)
 
     def evaluate(self, sample_subset_num=10, update=True):
         metric = Metric()

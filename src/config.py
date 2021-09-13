@@ -9,6 +9,16 @@ from collections import defaultdict
 dataset_dir = '../data'
 
 
+def _change_data(data):
+    if isinstance(data, dict):
+        return {k: _change_data(v) for k, v in data.items()}
+    if isinstance(data, list):
+        return [_change_data(item) for item in data]
+    if isinstance(data, np.ndarray) or isinstance(data, np.number):
+        return data.tolist()
+    return data
+
+
 def dict_to_namedtuple(dic: dict):
     dicts = namedtuple('tuple', dic.keys())
     result = {}
@@ -84,18 +94,9 @@ class ResultLogging(object):
             with open(self.path, 'r') as f:
                 self.data = yaml.safe_load(f)
 
-    def _change_data(self, data):
-        if isinstance(data, dict):
-            return {k: self._change_data(v) for k, v in data.items()}
-        if isinstance(data, list):
-            return [self._change_data(item) for item in data]
-        if isinstance(data, np.ndarray) or isinstance(data, np.number):
-            return data.tolist()
-        return data
-
     def save(self):
         with open(self.path, 'w') as f:
-            yaml.safe_dump(self._change_data(self.data), f)
+            yaml.safe_dump(_change_data(self.data), f)
 
     def update(self, dataset: str, method: str, value: dict):
         self.load()
@@ -105,3 +106,34 @@ class ResultLogging(object):
             self.data[dataset][method] = {}
         self.data[dataset][method].update(value)
         self.save()
+
+
+class YamlLoader(object):
+
+    def __init__(self, path):
+        self.path = path
+        dir = os.path.split(path)[0]
+        if not os.path.exists(dir):
+            os.makedirs(dir)
+        if os.path.exists(path):
+            with open(self.path, 'r') as f:
+                self.data = yaml.safe_load(f)
+        else:
+            self.data = None
+
+    def __getitem__(self, index):
+        return self.data[index]
+
+    def exists(self):
+        return self.data is not None
+
+    def save(self):
+        with open(self.path, 'w') as f:
+            yaml.safe_dump(_change_data(self.data), f)
+
+    def update(self, data=None):
+        if data is not None:
+            self.data = data
+        self.save()
+
+

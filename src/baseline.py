@@ -57,23 +57,24 @@ def main(args):
     if args.dataset == 'Gisette':
         selected_nums = 100
         selectors = [Lasso(C=0.03),
-                     # FClassif(100), MutualInfoClassif(100), MRMRSelect(), , DTRFESelect(100, step=50), SelectAll(),
-                     # AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.05)
+                     FClassif(100), MutualInfoClassif(100), MRMRSelect(), DTRFESelect(100, step=50), SelectAll(),
+                     AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.05),
                      ]
 
     elif args.dataset == 'P53':
         selected_nums = 100  
         selectors = [
-            # FClassif(100), MutualInfoClassif(100),
-            #          MRMRSelect(),
-            Lasso(C=0.02)]
-            # DTRFESelect(100, step=60),
-            #          SelectAll(), AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.1)]
+                    FClassif(100),
+            MutualInfoClassif(100),
+                     MRMRSelect(),
+                    Lasso(C=0.02),
+                    DTRFESelect(100, step=60),
+                     SelectAll(), AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.1)]
     elif args.dataset == 'QSAR':
         selected_nums = 100  
-        selectors = [Lasso(C=0.08)]
-                       # FClassif(100), MutualInfoClassif(100), MRMRSelect(), DTRFESelect(100, step=10), SelectAll(),
-                     # AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.1)]
+        selectors = [Lasso(C=0.08),
+                       FClassif(100), MutualInfoClassif(100), MRMRSelect(), DTRFESelect(100, step=10), SelectAll(),
+                     AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.1)]
     else:
         raise ValueError(f'dataset name {args.dataset} not found.')
     

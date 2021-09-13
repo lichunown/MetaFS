@@ -70,7 +70,7 @@ def main(args, cfg, bestsubset):
     else:
         device = torch.device('cpu')
     print('dataset:', train_dataset)
-    res = ntimes_verification(30, train_dataset, valid_dataset, test_dataset, #cfg.globals.test_FCN_layers,
+    res = ntimes_verification(30, train_dataset, valid_dataset, test_dataset, cfg.globals.test_FCN_layers,
                               1024, 1000, device=device)
     print('result:', res)
 

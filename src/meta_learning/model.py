@@ -134,7 +134,7 @@ class NormalEstimator(nn.Module):
         self._dims = dims
         self._meta_dims = meta_dims
         self._mlp = MLP(*self._dims)
-        self._loss = loss_fn(reduction='none')
+        self._loss = loss_fn(reduction='mean')
 
     def forward(self, x, y, selects=None):
         _x = torch.zeros_like(x)

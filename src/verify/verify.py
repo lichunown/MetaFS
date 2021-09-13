@@ -69,28 +69,10 @@ def ntimes_verification(n_iter, *args, **kwargs):
         results.append(result)
     return pack_results(results)
 
-#
-# def ntimes_verification_shuffle(n_iter, dataset, hidden_layers, batch_size=128, max_epoch=2000, verbose=0):
-#     data = defaultdict(lambda: [])
-#     for i in range(n_iter):
-#         print(f'{i + 1}/{n_iter}', end='')
-#         train_dataset, test_dataset = DatasetShell(dataset).shuffle().cut(0.8)
-#         result = verification(train_dataset, test_dataset, hidden_layers, batch_size, max_epoch, verbose)
-#         print(result)
-#         for k, v in result.items():
-#             data[k].append(v)
-#         sys.stdout.flush()
-#
-#     results = {k: np.mean(v) for k, v in data.items()}
-#     results.update({'max_f1': np.max(data['f1'])})
-#     return results
 
-
-# def ntimes_verification_warp(n_iter, train_dataset, test_dataset, hidden_layers, batch_size):
-#     def _call(selected):
-#         _train_dataset = SelectedDataset(train_dataset, select_ids=selected)
-#         _test_dataset = SelectedDataset(test_dataset, select_ids=selected)
-#         return ntimes_verification(n_iter, _train_dataset, _test_dataset, hidden_layers, batch_size)
-#     return _call
-
-
+def test_subset(subset, n_iter, train_dataset, valid_dataset, test_dataset, hidden_layers, batch_size=128, max_epoch=2000, verbose=0, device=None):
+    test_train_dataset = SelectedDataset(train_dataset, select_ids=subset)
+    test_valid_dataset = SelectedDataset(valid_dataset, select_ids=subset)
+    test_test_dataset = SelectedDataset(test_dataset, select_ids=subset)
+    return ntimes_verification(n_iter, test_train_dataset, test_valid_dataset, test_test_dataset,
+                               hidden_layers, batch_size, max_epoch, verbose, device)
