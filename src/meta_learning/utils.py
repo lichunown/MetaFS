@@ -36,6 +36,10 @@ class BestSubset(object):
         self.subset_cache = subset_cache
         self.score_cache = score_cache
 
+    @property
+    def maintained_subsets(self):
+        return [item[0] for item in self.data]
+
     def _change_data(self, data):
         if isinstance(data, dict):
             return {k: self._change_data(v) for k, v in data.items()}
@@ -76,7 +80,7 @@ class BestSubset(object):
     def append(self, subset, score):
         if isinstance(subset, torch.Tensor):
             subset = subset.detach().cpu().numpy().tolist()
-        subset = sorted(list(subset))
+        subset = set(list(subset))
         for _saved_subset, scores in self.data:
             if subset == _saved_subset:
                 scores.append(score)

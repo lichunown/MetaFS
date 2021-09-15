@@ -44,6 +44,8 @@ def verification(train_dataset, valid_dataset, test_dataset, hidden_layers, batc
                              )
 
     trainer.train(max_epoch, train_dataset, valid_dataset, batch_size=batch_size)
+    if test_dataset is None:
+        test_dataset = valid_dataset
     res = trainer.evaluate(test_dataset, batch_size=batch_size)
     return res
 
@@ -70,9 +72,13 @@ def ntimes_verification(n_iter, *args, **kwargs):
     return pack_results(results)
 
 
-def test_subset(subset, n_iter, train_dataset, valid_dataset, test_dataset, hidden_layers, batch_size=128, max_epoch=2000, verbose=0, device=None):
+def test_subset(subset, n_iter, train_dataset, valid_dataset, test_dataset, hidden_layers, batch_size=128,
+                max_epoch=2000, verbose=0, device=None):
     test_train_dataset = SelectedDataset(train_dataset, select_ids=subset)
     test_valid_dataset = SelectedDataset(valid_dataset, select_ids=subset)
-    test_test_dataset = SelectedDataset(test_dataset, select_ids=subset)
+    if test_dataset is not None:
+        test_test_dataset = SelectedDataset(test_dataset, select_ids=subset)
+    else:
+        test_test_dataset = None
     return ntimes_verification(n_iter, test_train_dataset, test_valid_dataset, test_test_dataset,
                                hidden_layers, batch_size, max_epoch, verbose, device)

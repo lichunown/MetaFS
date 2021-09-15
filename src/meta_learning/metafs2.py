@@ -9,6 +9,7 @@ from typing import Optional, Type, Callable, Union
 from src.util.tb_log import TBWritter2
 from src.util.metric import Metric
 from src.util.utils import EarlyStopping, DataLoaderSampler
+from src.verify.verify import test_subset
 import sys
 import math
 import copy
@@ -47,6 +48,7 @@ class FeatureSelection(object):
                 device = torch.device('cpu')
         self.device = device
 
+        self.embedding_dims = embedding_dims
         self.metafe = estimator_class(embedding_dims, meta_dims, loss_fn).to(device)
         self.fss = FSS(embedding_dims[0])
 
@@ -59,8 +61,10 @@ class FeatureSelection(object):
         self.test_loader = test_loader
         self.train_sampler = DataLoaderSampler(train_loader, device)
         self.eval_sampler = DataLoaderSampler(valid_loader, device)
-        self.test_sampler = DataLoaderSampler(test_loader, device)
-
+        if test_loader is not None:
+            self.test_sampler = DataLoaderSampler(test_loader, device)
+        else:
+            self.test_sampler = None
         self.k = k
         self.n = embedding_dims[0]
         self.LOG_DIR = LOG_DIR
@@ -86,53 +90,50 @@ class FeatureSelection(object):
         self.metafe.load_state_dict(self._init_metafe_weights)
         self.weight_optim = torch.optim.Adam(self.metafe.parameters(), lr=self.weight_step_lr)
 
+    def test_select(self, select, final_test_loader=None):
+        res = test_subset(select, 1, self.train_loader.dataset, self.valid_loader.dataset, final_test_loader,
+                          hidden_layers=[self.k] + self.embedding_dims[1:], batch_size=1024,
+                          max_epoch=2000, verbose=0, device=self.device)
+        return res
+
     def search_ones(self, select=None):
-        metric = Metric()
 
         if select is None:
             select = self.fss.sample_subsets(self.k, 1)[0]
 
-        for _ in range(max(1, self.eval_sampler.loader_length)):
-            x, y = self.eval_sampler.get()
-            with torch.no_grad():
-                loss, pred = self.metafe.forward(x, y, select)
-            metric.update(loss, pred, y)
+        res = self.test_select(select)
 
-        self.best_select.append(select, metric.f1())
+        self.best_select.append(select, res['f1'])
         self.log_writer.append(type='search', update=True, counter='search',
                                non_appears=self.best_select.non_appear_times,
                                best_f1=self.best_select.best_score)
-        return self.best_select.non_appear_times, metric
+        return self.best_select.non_appear_times, res
 
     def search(self, max_iter, early_stop_search=10000, final_test_loader=None):
-        appear_times, metric = self.search_ones(self.sorted_idx()[:self.k])
-        self.kfirst_best_select.append(self.sorted_idx()[:self.k], metric.f1())
 
-        self.log_writer.append(type='search', update=False, counter='search',
-                               **{'f1_topk': metric.f1(), 'loss': metric.loss()})
-
-        test_res = self.test_select(self.sorted_idx()[:self.k])
-        self.log_writer.append(type='search', update=False, counter='search',
-                               **{k + '_topktest': v for k, v in test_res.dict().items()})
+        if self.sorted_idx()[:self.k] not in self.best_select.maintained_subsets:
+            appear_times, metric = self.search_ones(self.sorted_idx()[:self.k])
+            self.kfirst_best_select.append(self.sorted_idx()[:self.k], metric['f1'])
+            self.log_writer.append(type='search', update=False, counter='search',
+                                   **{'f1_topk': metric['f1'], 'loss': metric['loss']})
 
         for i in range(max_iter):
             self._search_step_i += 1
             appear_times, metric = self.search_ones()
             if appear_times > early_stop_search:
                 break
-            if self._search_step_i % 100 == 0:
+            if self._search_step_i % 10 == 0:
                 print(f'{i}/{max_iter} searching: best score: {self.best_select.best_score},  appear_times:{appear_times}')
                 self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
-            if self._search_step_i % 100 == 0:
                 test_res = self.test_select(self.best_select.best_subset)
                 print(f'{i}/{max_iter} searching test: {test_res}')
                 self.log_writer.append(type='search', update=False, counter='search',
-                                       **{k+'_test': v for k, v in test_res.dict().items()})
+                                       **{k+'_test': v for k, v in test_res.items()})
                 if final_test_loader is not None:
                     final_test_res = self.test_select(self.best_select.best_subset, final_test_loader)
                     self.log_writer.append(type='search', update=False, counter='search',
-                                        **{k+'_test_final': v for k, v in final_test_res.dict().items()})
+                                           **{k+'_test_final': v for k, v in final_test_res.items()})
 
         self.kfirst_best_select.save(os.path.join(self.LOG_DIR, 'search_kb_result.yaml'))
         self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
@@ -148,11 +149,6 @@ class FeatureSelection(object):
 
     def evaluate_select(self, select):
         return self._forward_select(self.valid_loader, select)
-
-    def test_select(self, select, loader=None):
-        if loader is None:
-            loader = self.test_loader
-        return self._forward_select(loader, select)
 
     def evaluate(self, sample_subset_num=10, update=True):
         metric = Metric()
@@ -173,7 +169,7 @@ class FeatureSelection(object):
         _sorted_idx = self.sorted_idx()
         print('feature_p:', P[_sorted_idx[self.k - 10: self.k]], '|', P[_sorted_idx[self.k: self.k + 10]])
 
-    def feat_step(self, max_iter=1000, subsets_batch_size=256, batch_iter=1, feat_min_err_rate=0.1):
+    def feat_step(self, max_iter=1000, subsets_batch_size=256, batch_iter=1, top_k_p=0.8):
         for i in range(max_iter):
             self._feat_step_i += 1
 
@@ -206,9 +202,14 @@ class FeatureSelection(object):
                 test_samples = self.fss.sample_subsets(self.k, 1000)
                 differ_rate = count_subsets(test_samples) / 1000
                 self.log_writer.append('feat_train', update=False, counter='feat', differ_rate=differ_rate)
-                print('feat_differ_rate:', differ_rate)
-                if differ_rate < feat_min_err_rate:
-                    return
+                # print('feat_differ_rate:', differ_rate)
+                # if differ_rate < feat_min_err_rate:
+                #     return
+                top_k_prob = torch.sum(self.fss.get_prob()[:self.k])
+                self.log_writer.append('feat_train', update=False, counter='feat', top_k_prob=top_k_prob)
+                if top_k_prob >= top_k_p:
+                    return True
+        return False
 
     def weight_step(self, max_iter=1000, subset_iter=34, check_period=1, keep_best=False):
         check_period = max(1, int(check_period * self.train_sampler.loader_length / subset_iter))
@@ -235,7 +236,6 @@ class FeatureSelection(object):
                     self.metafe.load_state_dict(self.weight_early_stop.best_weight)
                     self.weight_early_stop.reset()
                     break
-                self.save('weight.tmp')
 
         # end iter & load best
         if keep_best and self.weight_early_stop.best_weight is not None:
