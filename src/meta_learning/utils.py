@@ -29,12 +29,25 @@ def count_subsets(subsets):
 class BestSubset(object):
     def __init__(self, subset_cache=1000, score_cache=5):
         self.data = []
+        self.true_data = {}
         self.best_score = -np.inf
         self.best_subset = None
         self.non_appear_times = 0
 
         self.subset_cache = subset_cache
         self.score_cache = score_cache
+
+    def add_true_result(self, subset, result):
+        subset = tuple(sorted(list(subset)))
+        if subset not in self.true_data:
+            self.true_data[subset] = []
+        self.true_data[subset].append(result)
+
+    def true_subset_nums(self, subset):
+        subset = tuple(sorted(list(subset)))
+        if subset in self.true_data:
+            return len(self.true_data[subset])
+        return 0
 
     @property
     def maintained_subsets(self):

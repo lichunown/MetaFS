@@ -127,9 +127,11 @@ class FeatureSelection(object):
                 self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
                 if final_test_loader is not None:
-                    final_test_res = self.test_select(self.best_select.best_subset, final_test_loader.dataset)
-                    self.log_writer.append(type='search', update=False, counter='search',
-                                           **{k+'_test_final': v for k, v in final_test_res.items()})
+                    if self.best_select.true_subset_nums(self.best_select.best_subset) < 10:
+                        final_test_res = self.test_select(self.best_select.best_subset, final_test_loader.dataset)
+                        self.best_select.add_true_result(self.best_select.best_subset, final_test_res)
+                        self.log_writer.append(type='search', update=False, counter='search',
+                                               **{k+'_test_final': v for k, v in final_test_res.items()})
 
         self.kfirst_best_select.save(os.path.join(self.LOG_DIR, 'search_kb_result.yaml'))
         self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))

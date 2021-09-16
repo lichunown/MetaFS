@@ -105,7 +105,7 @@ def main():
                       subset_iter=cfg.metafe.subset_batch,
                       check_period=1, keep_best=cfg.metafe.keep_best)
 
-    model.feat_step(max_iter=cfg.fss.train_iter, subsets_batch_size=512, batch_iter=3, top_k_p=0.5)
+    model.feat_step(max_iter=cfg.fss.train_iter, subsets_batch_size=512, batch_iter=3, top_k_p=cfg.fss.top_k_p)
 
         # model.search(cfg.search.search_iter, cfg.search.early_stop_search, final_test_loader)
     model.search(cfg.search.final_search_iter, cfg.search.early_stop_search, final_test_loader)
