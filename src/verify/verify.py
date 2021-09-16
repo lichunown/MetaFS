@@ -74,6 +74,7 @@ def ntimes_verification(n_iter, *args, **kwargs):
 
 def test_subset(subset, n_iter, train_dataset, valid_dataset, test_dataset, hidden_layers, batch_size=128,
                 max_epoch=2000, verbose=0, device=None):
+    subset = np.array(sorted(list(subset)))
     test_train_dataset = SelectedDataset(train_dataset, select_ids=subset)
     test_valid_dataset = SelectedDataset(valid_dataset, select_ids=subset)
     if test_dataset is not None:

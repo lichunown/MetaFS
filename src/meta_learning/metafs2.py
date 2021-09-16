@@ -126,12 +126,8 @@ class FeatureSelection(object):
                 print(f'{i}/{max_iter} searching: best score: {self.best_select.best_score},  appear_times:{appear_times}')
                 self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
-                test_res = self.test_select(self.best_select.best_subset)
-                print(f'{i}/{max_iter} searching test: {test_res}')
-                self.log_writer.append(type='search', update=False, counter='search',
-                                       **{k+'_test': v for k, v in test_res.items()})
                 if final_test_loader is not None:
-                    final_test_res = self.test_select(self.best_select.best_subset, final_test_loader)
+                    final_test_res = self.test_select(self.best_select.best_subset, final_test_loader.dataset)
                     self.log_writer.append(type='search', update=False, counter='search',
                                            **{k+'_test_final': v for k, v in final_test_res.items()})
 
@@ -198,14 +194,16 @@ class FeatureSelection(object):
 
             self.feat_print()
 
-            if (self._feat_step_i + 1) % 100 == 0:
+            if (self._feat_step_i + 1) % 10 == 0:
                 test_samples = self.fss.sample_subsets(self.k, 1000)
                 differ_rate = count_subsets(test_samples) / 1000
                 self.log_writer.append('feat_train', update=False, counter='feat', differ_rate=differ_rate)
                 # print('feat_differ_rate:', differ_rate)
                 # if differ_rate < feat_min_err_rate:
                 #     return
-                top_k_prob = torch.sum(self.fss.get_prob()[:self.k])
+
+                top_k_prob = torch.sum(self.fss.get_prob().sort(descending=True)[0][:self.k])
+
                 self.log_writer.append('feat_train', update=False, counter='feat', top_k_prob=top_k_prob)
                 if top_k_prob >= top_k_p:
                     return True

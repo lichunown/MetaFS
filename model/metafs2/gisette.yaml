@@ -27,7 +27,7 @@ metafe:
 
 fss:
   step_lr: 0.1
-  train_iter: 10
+  train_iter: 10000
   min_err_rate: 0.1
 
 search:
