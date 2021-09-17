@@ -6,7 +6,7 @@ sys:
 dataset: Gisette
 
 globals:
-  save_path: ../params/metafs2/gisette/topk_09
+  save_path: ../params/metafs2/gisette/topk_098
   no_meta: False
   test_FCN_layers: [100, 64, 32, 2]
   sample_batch_size: 128
@@ -14,6 +14,7 @@ globals:
 
   global_iter: 100
 
+#  metafe_load_path: ../params/metafs2/gisette/test2
 
 metafe:
   meta_dims: 128
@@ -28,9 +29,9 @@ metafe:
 fss:
   step_lr: 0.1
   train_iter: 10000
-  top_k_p: 0.9
+  top_k_p: 0.98
 
 search:
   search_iter: 1
-  early_stop_search: 50000
-  final_search_iter: 1000000
+  early_stop_search: 500
+  final_search_iter: 1000

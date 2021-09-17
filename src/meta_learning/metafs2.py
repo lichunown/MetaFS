@@ -34,7 +34,7 @@ class FSS(nn.Module):
 
 class FeatureSelection(object):
     def __init__(self, embedding_dims, meta_dims, k,
-                 train_loader, valid_loader, test_loader,
+                 train_loader, valid_loader, test_dataset,
                  weight_step_lr=0.001, feature_step_lr=0.01,
                  weight_early_stop_patience=-1, weight_early_stop_filter=0,
                  device=None, LOG_DIR='log/', loss_fn=nn.CrossEntropyLoss,
@@ -58,13 +58,11 @@ class FeatureSelection(object):
 
         self.train_loader = train_loader
         self.valid_loader = valid_loader
-        self.test_loader = test_loader
         self.train_sampler = DataLoaderSampler(train_loader, device)
         self.eval_sampler = DataLoaderSampler(valid_loader, device)
-        if test_loader is not None:
-            self.test_sampler = DataLoaderSampler(test_loader, device)
-        else:
-            self.test_sampler = None
+
+        self.test_dataset = test_dataset
+
         self.k = k
         self.n = embedding_dims[0]
         self.LOG_DIR = LOG_DIR
@@ -90,8 +88,15 @@ class FeatureSelection(object):
         self.metafe.load_state_dict(self._init_metafe_weights)
         self.weight_optim = torch.optim.Adam(self.metafe.parameters(), lr=self.weight_step_lr)
 
-    def test_select(self, select, final_test_loader=None):
-        res = test_subset(select, 1, self.train_loader.dataset, self.valid_loader.dataset, final_test_loader,
+    def test_select(self, select, final_test_dataset=None):
+        if self.test_dataset is not None:
+            valid, test = self.test_dataset
+        else:
+            valid, test = self.valid_loader.dataset, final_test_dataset
+        if final_test_dataset is not None:
+            valid, test = self.valid_loader.dataset, final_test_dataset
+
+        res = test_subset(select, 1, self.train_loader.dataset, valid, test,
                           hidden_layers=[self.k] + self.embedding_dims[1:], batch_size=1024,
                           max_epoch=2000, verbose=0, device=self.device)
         return res
@@ -133,8 +138,8 @@ class FeatureSelection(object):
                         self.log_writer.append(type='search', update=False, counter='search',
                                                **{k+'_test_final': v for k, v in final_test_res.items()})
 
-        self.kfirst_best_select.save(os.path.join(self.LOG_DIR, 'search_kb_result.yaml'))
-        self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
+                self.kfirst_best_select.save(os.path.join(self.LOG_DIR, 'search_kb_result.yaml'))
+                self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
     def _forward_select(self, dataloader, select):
         metric = Metric()

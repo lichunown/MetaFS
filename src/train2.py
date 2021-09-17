@@ -76,6 +76,8 @@ def main():
     global train_set, valid_set, test_set
     res_logger = ResultLogging('MetaFS.yaml')
     train_set, valid_set, test_set = dataset('train'), dataset(['valid1', 'valid2']), dataset('test')
+    for_search_valid_set, for_search_test_set = dataset(['valid1']), dataset(['valid2'])
+
     # train_set, valid_set, test_set = dataset('train'), dataset('valid1'), dataset('valid2')
     # final_test_set = dataset('test')
     train_loader, valid_loader = DataLoader(train_set, batch_size=cfg.globals.sample_batch_size, shuffle=True), \
@@ -93,7 +95,8 @@ def main():
 
     model = FeatureSelection(embedding_dims=cfg.metafe.embedding_dims,
                              meta_dims=cfg.metafe.meta_dims, k=cfg.globals.select_k,
-                             train_loader=train_loader, valid_loader=valid_loader, test_loader=None,
+                             train_loader=train_loader, valid_loader=valid_loader,
+                             test_dataset=(for_search_valid_set, for_search_test_set),
                              weight_step_lr=cfg.metafe.step_lr,
                              feature_step_lr=cfg.fss.step_lr,
                              weight_early_stop_patience=cfg.metafe.early_stop_patience,
@@ -105,9 +108,10 @@ def main():
                       subset_iter=cfg.metafe.subset_batch,
                       check_period=1, keep_best=cfg.metafe.keep_best)
 
+    model.save('model_none_fss.pth')
     model.feat_step(max_iter=cfg.fss.train_iter, subsets_batch_size=512, batch_iter=3, top_k_p=cfg.fss.top_k_p)
+    model.save(f'model_{cfg.fss.top_k_p}_fss.pth')
 
-        # model.search(cfg.search.search_iter, cfg.search.early_stop_search, final_test_loader)
     model.search(cfg.search.final_search_iter, cfg.search.early_stop_search, final_test_loader)
 
     # for i in range(cfg.globals.global_iter - 1):
