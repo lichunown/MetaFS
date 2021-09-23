@@ -1,0 +1,3 @@
+gisette上，验证baseline选出的subset在metaFE上评分多少
+gisette，embedding64， select50，调整了earlystop的值，看看能不能学的更好
+p53性能测试

@@ -55,10 +55,10 @@ def main(args):
     train_set, valid_set = dataset('train'), dataset(['valid1', 'valid2'])
 
     if args.dataset == 'Gisette':
-        selected_nums = 100
-        selectors = [Lasso(C=0.03),
-                     FClassif(100), MutualInfoClassif(100), MRMRSelect(), DTRFESelect(100, step=50), SelectAll(),
-                     AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.02),
+        selected_nums = 50
+        selectors = [DTRFESelect(50, step=50), Lasso(C=0.017),
+                     FClassif(100), MutualInfoClassif(50), MRMRSelect(), SelectAll(),
+                     AFSelect(128, 2), PSOSelect(N=10, T=100, thres=0.015),
                      ]
 
     elif args.dataset == 'P53':
@@ -93,10 +93,8 @@ def main(args):
         valid_dataset = SelectedDataset(valid_set, select_ids=selected_ids)
         test_dataset = SelectedDataset(dataset('test'), select_ids=selected_ids)
 
-        end_dim = 7 if args.dataset =='Forest' else 2
-        
         res = ntimes_verification(30, train_dataset, valid_dataset, test_dataset,
-                                  (len(selected_ids), 64, 32, end_dim), 1024, args.max_iter, device=args.device)
+                                  (len(selected_ids), 64, 32, 2), 1024, args.max_iter, device=args.device)
         print(selector.__class__.__name__, res)
 
         log.update(args.dataset, selector.__class__.__name__, {'evaluation': {"result": res, "max_iter": args.max_iter}})

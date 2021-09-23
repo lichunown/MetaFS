@@ -84,7 +84,7 @@ class NumpyEncoder(json.JSONEncoder):
 class ResultLogging(object):
     def __init__(self, path):
         self.path = path
-        self.data = None
+        self.data = {}
         self.load()
 
     def load(self):

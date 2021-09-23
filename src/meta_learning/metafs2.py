@@ -78,7 +78,6 @@ class FeatureSelection(object):
             self.weight_early_stop = EarlyStopping(self.metafe, weight_early_stop_patience, weight_early_stop_filter)
 
         self.best_select = BestSubset()
-        self.kfirst_best_select = BestSubset()
 
         self._init_metafe_weights = copy.deepcopy(self.metafe.state_dict())
 
@@ -114,14 +113,18 @@ class FeatureSelection(object):
                                best_f1=self.best_select.best_score)
         return self.best_select.non_appear_times, res
 
+    def search_topk(self):
+        topk = self.sorted_idx()[:self.k]
+        if topk in self.best_select.maintained_subsets and \
+                len(self.best_select.maintained_subsets[topk]) > self.best_select.score_cache:
+            return
+        appear_times, metric = self.search_ones(topk)
+        self.best_select.append(topk, metric['f1'])
+        self.log_writer.append(type='search', update=False, counter='search',
+                               **{'f1_topk': metric['f1'], 'loss': metric['loss']})
+
     def search(self, max_iter, early_stop_search=10000, final_test_loader=None):
-
-        if self.sorted_idx()[:self.k] not in self.best_select.maintained_subsets:
-            appear_times, metric = self.search_ones(self.sorted_idx()[:self.k])
-            self.kfirst_best_select.append(self.sorted_idx()[:self.k], metric['f1'])
-            self.log_writer.append(type='search', update=False, counter='search',
-                                   **{'f1_topk': metric['f1'], 'loss': metric['loss']})
-
+        # self.search_topk()
         for i in range(max_iter):
             self._search_step_i += 1
             appear_times, metric = self.search_ones()
@@ -138,7 +141,6 @@ class FeatureSelection(object):
                         self.log_writer.append(type='search', update=False, counter='search',
                                                **{k+'_test_final': v for k, v in final_test_res.items()})
 
-                self.kfirst_best_select.save(os.path.join(self.LOG_DIR, 'search_kb_result.yaml'))
                 self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
     def _forward_select(self, dataloader, select):
@@ -172,7 +174,7 @@ class FeatureSelection(object):
         _sorted_idx = self.sorted_idx()
         print('feature_p:', P[_sorted_idx[self.k - 10: self.k]], '|', P[_sorted_idx[self.k: self.k + 10]])
 
-    def feat_step(self, max_iter=1000, subsets_batch_size=256, batch_iter=1, top_k_p=0.8):
+    def feat_step(self, max_iter=1000, subsets_batch_size=256, batch_iter=1, top_k_p=0.8, no_search_iter=0):
         for i in range(max_iter):
             self._feat_step_i += 1
 
@@ -200,6 +202,8 @@ class FeatureSelection(object):
             self._update_metric('feat_train', metric, f"{i}/{max_iter}", counter='feat')
 
             self.feat_print()
+            if self._feat_step_i > no_search_iter:
+                self.search_topk()
 
             if (self._feat_step_i + 1) % 10 == 0:
                 test_samples = self.fss.sample_subsets(self.k, 1000)
@@ -246,20 +250,24 @@ class FeatureSelection(object):
         if keep_best and self.weight_early_stop.best_weight is not None:
             self.metafe.load_state_dict(self.weight_early_stop.best_weight)
 
-    def save(self, name):
-        with open(os.path.join(self.LOG_DIR, 'metafe_' + name), 'wb') as f:
+    def save(self, name, dir=None):
+        if dir is None:
+            dir = self.LOG_DIR
+        with open(os.path.join(dir, 'metafe_' + name), 'wb') as f:
             torch.save(self.metafe.state_dict(), f)
-        with open(os.path.join(self.LOG_DIR, 'fss_' + name), 'wb') as f:
+        with open(os.path.join(dir, 'fss_' + name), 'wb') as f:
             torch.save(self.fss.state_dict(), f)
 
-    def load(self, name):
-        path = os.path.join(self.LOG_DIR, 'metafe_' + name)
+    def load(self, name, dir=None):
+        if dir is None:
+            dir = self.LOG_DIR
+        path = os.path.join(dir, 'metafe_' + name)
         res = [False, False]
         if os.path.exists(path):
             with open(path, 'rb') as f:
                 self.metafe.load_state_dict(torch.load(f))
             res[0] = True
-        path = os.path.join(self.LOG_DIR, 'fss_' + name)
+        path = os.path.join(dir, 'fss_' + name)
         if os.path.exists(path):
             with open(path, 'rb') as f:
                 self.fss.load_state_dict(torch.load(f))

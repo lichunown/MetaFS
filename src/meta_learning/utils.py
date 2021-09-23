@@ -27,14 +27,13 @@ def count_subsets(subsets):
 
 
 class BestSubset(object):
-    def __init__(self, subset_cache=1000, score_cache=5):
-        self.data = []
+    def __init__(self, subset_cache=1000, score_cache=10):
+        self.data = {}
         self.true_data = {}
         self.best_score = -np.inf
         self.best_subset = None
         self.non_appear_times = 0
 
-        self.subset_cache = subset_cache
         self.score_cache = score_cache
 
     def add_true_result(self, subset, result):
@@ -51,7 +50,7 @@ class BestSubset(object):
 
     @property
     def maintained_subsets(self):
-        return [item[0] for item in self.data]
+        return list(self.data.keys())
 
     def _change_data(self, data):
         if isinstance(data, dict):
@@ -71,17 +70,6 @@ class BestSubset(object):
                 'data': self.data,
             }), f)
 
-    def remove_last(self):
-        min_idx = None
-        min_score = np.inf
-        if len(self.data) > self.subset_cache:
-            for i, (_saved_subset, scores) in enumerate(self.data):
-                s = np.mean(scores)
-                if s < min_score:
-                    min_score = s
-                    min_idx = i
-            self.data.pop(min_idx)
-
     def _update_best_subset(self, subset, scores):
         self.non_appear_times += 1
         if np.mean(scores) >= self.best_score:
@@ -93,16 +81,11 @@ class BestSubset(object):
     def append(self, subset, score):
         if isinstance(subset, torch.Tensor):
             subset = subset.detach().cpu().numpy().tolist()
-        subset = set(list(subset))
-        for _saved_subset, scores in self.data:
-            if subset == _saved_subset:
-                scores.append(score)
-                return self._update_best_subset(subset, scores)
 
-        scores = deque(maxlen=self.score_cache)
-        scores.append(score)
-        self.data.append((subset, scores))
-        res = self._update_best_subset(subset, scores)
+        subset = tuple(sorted(list(subset)))
+        if subset not in self.data:
+            self.data[subset] = deque(maxlen=self.score_cache)
+        self.data[subset].append(score)
 
-        self.remove_last()
+        res = self._update_best_subset(subset, self.data[subset])
         return res

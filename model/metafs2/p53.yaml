@@ -6,7 +6,7 @@ sys:
 dataset: P53
 
 globals:
-  save_path: ../param/metafs2/p53
+  save_path: ../params/metafs2/p53/topk_0992
   no_meta: False
   test_FCN_layers: [100, 64, 32, 2]
   sample_batch_size: 128
@@ -18,20 +18,19 @@ globals:
 metafe:
   meta_dims: 128
   embedding_dims: [5408, 64, 32, 2]
+
   step_lr: 0.001
-  early_stop_patience: 300
-  early_stop_filter: 0.6
+  early_stop_patience: 1000
+  early_stop_filter: 0.87
   keep_best: True
+  subset_batch: 80
+  pre_train_iter: 50000
 
-  subset_batch: 34
-
-  pre_train_iter: 2500
-  train_iter: 100
 
 fss:
   step_lr: 0.1
-  train_iter: 100
-  min_err_rate: 0.1
+  train_iter: 10000
+  top_k_p: 0.992
 
 search:
   search_iter: 1000

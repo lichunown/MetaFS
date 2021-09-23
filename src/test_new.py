@@ -55,7 +55,7 @@ def main(args, cfg, bestsubset):
     global train_set, valid_set, test_set
 
     train_set, valid_set, test_set = dataset('train'), dataset(['valid1', 'valid2']), dataset('test')
-    selected_ids = np.array(bestsubset).astype('int')
+    selected_ids = np.array(list(bestsubset)).astype('int')
 
     init_sys()
     train_dataset = SelectedDataset(train_set, select_ids=selected_ids)

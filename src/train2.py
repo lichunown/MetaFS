@@ -96,7 +96,8 @@ def main():
     model = FeatureSelection(embedding_dims=cfg.metafe.embedding_dims,
                              meta_dims=cfg.metafe.meta_dims, k=cfg.globals.select_k,
                              train_loader=train_loader, valid_loader=valid_loader,
-                             test_dataset=(for_search_valid_set, for_search_test_set),
+                             # test_dataset=(for_search_valid_set, for_search_test_set),
+                             test_dataset=None,
                              weight_step_lr=cfg.metafe.step_lr,
                              feature_step_lr=cfg.fss.step_lr,
                              weight_early_stop_patience=cfg.metafe.early_stop_patience,
@@ -107,27 +108,18 @@ def main():
     model.weight_step(max_iter=cfg.metafe.pre_train_iter,
                       subset_iter=cfg.metafe.subset_batch,
                       check_period=1, keep_best=cfg.metafe.keep_best)
-
     model.save('model_none_fss.pth')
-    model.feat_step(max_iter=cfg.fss.train_iter, subsets_batch_size=512, batch_iter=3, top_k_p=cfg.fss.top_k_p)
-    model.save(f'model_{cfg.fss.top_k_p}_fss.pth')
 
+    for top_k_stop in cfg.iters.top_k_p[:-1]:
+        model.feat_step(max_iter=cfg.fss.fss_train_max_iter, subsets_batch_size=512, batch_iter=3, top_k_p=top_k_stop, no_search_iter=500)
+        model.search(cfg.iters.search_iter, cfg.search.early_stop_search, final_test_loader)
+        model.weight_step(max_iter=cfg.iters.metafe_train_iter, subset_iter=cfg.metafe.subset_batch, check_period=1, keep_best=True)
+        model.save(f'model_{top_k_stop}_fss.pth')
+
+    top_k_stop = cfg.iters.top_k_p[-1]
+    model.feat_step(max_iter=cfg.fss.fss_train_max_iter, subsets_batch_size=512, batch_iter=3, top_k_p=top_k_stop)
     model.search(cfg.search.final_search_iter, cfg.search.early_stop_search, final_test_loader)
-
-    # for i in range(cfg.globals.global_iter - 1):
-    #     print(f'Global_iter: {i+1}/{cfg.globals.global_iter}')
-    #     model.feat_step(max_iter=cfg.fss.train_iter, subsets_batch_size=512, batch_iter=3,
-    #                     feat_min_err_rate=cfg.fss.min_err_rate)
-    #     print(f'Global_iter: {i + 1}/{cfg.globals.global_iter}')
-    #     model.search(cfg.search.search_iter, cfg.search.early_stop_search)
-    #     if cfg.get('metafe.reset_after_iteration', False):
-    #         model.reset_metafe()
-    #     print(f'Global_iter: {i + 1}/{cfg.globals.global_iter}')
-    #     model.weight_step(max_iter=cfg.metafe.train_iter,
-    #                       subset_iter=cfg.metafe.subset_batch,
-    #                       check_period=1, keep_best=cfg.metafe.keep_best)
-
-    # model.search(cfg.search.final_search_iter, cfg.search.early_stop_search, final_test_loader)
+    model.save(f'model_{top_k_stop}_fss.pth')
     model.save('model.pth')
 
     with open(os.path.join(cfg.globals.save_path, 'result.yaml'), 'w') as f:
@@ -136,7 +128,7 @@ def main():
             'prob': [float(i) for i in model.get_prob()],
         }, f)
 
-    res_logger.update(cfg.dataset, cfg.globals.save_path, {'selected_ids': model.select(),
+    res_logger.update(cfg.dataset, cfg.globals.save_path, {'selected_ids': list(model.select()),
                                                            "selected_len": len(model.select())})
 
     res = final_test(model.select(), iter=30, max_epoch=10000)
