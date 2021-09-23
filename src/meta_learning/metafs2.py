@@ -202,10 +202,12 @@ class FeatureSelection(object):
             self._update_metric('feat_train', metric, f"{i}/{max_iter}", counter='feat')
 
             self.feat_print()
-            if self._feat_step_i > no_search_iter:
-                self.search_topk()
 
             if (self._feat_step_i + 1) % 10 == 0:
+
+                if self._feat_step_i > no_search_iter:
+                    self.search_topk()
+
                 test_samples = self.fss.sample_subsets(self.k, 1000)
                 differ_rate = count_subsets(test_samples) / 1000
                 self.log_writer.append('feat_train', update=False, counter='feat', differ_rate=differ_rate)
