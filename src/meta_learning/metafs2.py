@@ -142,6 +142,7 @@ class FeatureSelection(object):
                                                **{k+'_test_final': v for k, v in final_test_res.items()})
 
                 self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
+        self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
     def _forward_select(self, dataloader, select):
         metric = Metric()
@@ -220,6 +221,7 @@ class FeatureSelection(object):
                 self.log_writer.append('feat_train', update=False, counter='feat', top_k_prob=top_k_prob)
                 if top_k_prob >= top_k_p:
                     return True
+        self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
         return False
 
     def weight_step(self, max_iter=1000, subset_iter=34, check_period=1, keep_best=False):
