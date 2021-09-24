@@ -122,6 +122,7 @@ class FeatureSelection(object):
         self.best_select.append(topk, metric['f1'])
         self.log_writer.append(type='search', update=False, counter='search',
                                **{'f1_topk': metric['f1'], 'loss': metric['loss']})
+        self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
     def search(self, max_iter, early_stop_search=10000, final_test_loader=None):
         # self.search_topk()
