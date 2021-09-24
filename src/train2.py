@@ -111,12 +111,14 @@ def main():
     model.save('model_none_fss.pth')
 
     for top_k_stop in cfg.iters.top_k_p[:-1]:
+        top_k_stop = int(top_k_stop)
         model.feat_step(max_iter=cfg.fss.fss_train_max_iter, subsets_batch_size=512, batch_iter=3, top_k_p=top_k_stop, no_search_iter=cfg.iters.start_search_iter)
         model.search(cfg.iters.search_iter, cfg.search.early_stop_search, final_test_loader)
         model.weight_step(max_iter=cfg.iters.metafe_train_iter, subset_iter=cfg.metafe.subset_batch, check_period=1, keep_best=True)
         model.save(f'model_{top_k_stop}_fss.pth')
 
     top_k_stop = cfg.iters.top_k_p[-1]
+    top_k_stop = int(top_k_stop)
     model.feat_step(max_iter=cfg.fss.fss_train_max_iter, subsets_batch_size=512, batch_iter=3, top_k_p=top_k_stop)
     model.search(cfg.search.final_search_iter, cfg.search.early_stop_search, final_test_loader)
     model.save(f'model_{top_k_stop}_fss.pth')
