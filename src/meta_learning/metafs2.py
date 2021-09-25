@@ -101,6 +101,7 @@ class FeatureSelection(object):
         return res
 
     def search_ones(self, select=None):
+        self._search_step_i += 1
 
         if select is None:
             select = self.fss.sample_subsets(self.k, 1)[0]
@@ -127,7 +128,6 @@ class FeatureSelection(object):
     def search(self, max_iter, early_stop_search=10000, final_test_loader=None):
         # self.search_topk()
         for i in range(max_iter):
-            self._search_step_i += 1
             appear_times, metric = self.search_ones()
             if appear_times > early_stop_search:
                 break

@@ -6,34 +6,34 @@ sys:
 dataset: QSAR
 
 globals:
-  save_path: ../params/qsar
+  save_path: ../params/metafs2/qsar/iter_meta128_topk_0995
   no_meta: False
   test_FCN_layers: [100, 64, 32, 2]
   sample_batch_size: 128
   select_k: 100
-
-  global_iter: 100
 
 
 metafe:
   meta_dims: 128
   embedding_dims: [1024, 64, 32, 2]
   step_lr: 0.001
-  early_stop_patience: 300
-  early_stop_filter: 0.6
+  early_stop_patience: 1000
+  early_stop_filter: 0.8
   keep_best: True
-
   subset_batch: 34
+  pre_train_iter: 10000
 
-  pre_train_iter: 2500
-  train_iter: 100
 
 fss:
-  step_lr: 0.2
-  train_iter: 100
-  min_err_rate: 0.1
+  step_lr: 0.1
+  fss_train_max_iter: 10000
+
+iters:
+  start_search_iter: 1300
+  top_k_p: [0.8, 0.95, 0.995]
+  search_iter: 20
+  metafe_train_iter: 2000
 
 search:
-  search_iter: 1000
-  early_stop_search: 50000
-  final_search_iter: 1000000
+  early_stop_search: 500
+  final_search_iter: 1000
