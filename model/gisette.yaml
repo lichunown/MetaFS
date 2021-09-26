@@ -6,7 +6,7 @@ sys:
 dataset: Gisette
 
 model:
-  save_path: ../param/gisette/origin_iter50
+  save_path: ../params/gisette/origin_iter50
 
   sample_batch_size: 128
   meta_dims: 128
