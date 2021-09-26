@@ -7,7 +7,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 from src.config import config as cfg
-from src.meta_learning.model import FeatureSelection, NormalEstimator, MetaEstimator
+from src.meta_learning.metafs1 import FeatureSelection, NormalEstimator, MetaEstimator
 from trainer.utils import DatasetShell
 from src.util.utils import DataLoaderSampler
 from torch.utils.data import DataLoader
