@@ -82,8 +82,8 @@ def main():
     init_sys()
     dataset = load_dataset(cfg.dataset)
     global train_set, valid_set, test_set
-    res_logger = ResultLogging('MetaFS.yaml')
-    train_set, valid_set, test_set = dataset('train'), dataset('valid'), dataset('test')
+
+    train_set, valid_set, test_set = dataset('train'), dataset(['valid1', 'valid2']), dataset('test')
 
     train_loader, valid_loader = DataLoader(train_set, batch_size=cfg.model.sample_batch_size, shuffle=True), \
                                  DataLoader(valid_set, batch_size=cfg.model.sample_batch_size, shuffle=True)
@@ -138,22 +138,22 @@ def main():
             '_best_selected': [float(i) for i in model._best_selected],
         }, f)
 
-    selected_ids = model.select(cfg.model.select_k)
-    res_logger.update(cfg.dataset, cfg.model.save_path, {'selected_ids': selected_ids,
-                                                         "selected_len": len(selected_ids),
-                                                         'best_selected': model._best_selected,
-                                                         'best_selected_len': len(model._best_selected)})
-
-    res = final_test(model.select(cfg.model.select_k), iter=30, max_epoch=10000)
-    res_logger.update(cfg.dataset, cfg.model.save_path, {'evaluation': {"result": res, "max_iter": 2000}})
-
-    with open(os.path.join(cfg.model.save_path, 'results.yaml'), 'w') as f:
-        yaml.dump({
-            'sorted': [int(i) for i in model.select(cfg.model.embedding_dims[0])],
-            'selected': [int(i) for i in model.select(cfg.model.select_k)],
-            'prob': [float(i) for i in model.get_prob()],
-            'test_iter30_10000': {k: float(v) for k, v in res.items()},
-        }, f)
+    # selected_ids = model.select(cfg.model.select_k)
+    # res_logger.update(cfg.dataset, cfg.model.save_path, {'selected_ids': selected_ids,
+    #                                                      "selected_len": len(selected_ids),
+    #                                                      'best_selected': model._best_selected,
+    #                                                      'best_selected_len': len(model._best_selected)})
+    #
+    # res = final_test(model.select(cfg.model.select_k), iter=30, max_epoch=10000)
+    # res_logger.update(cfg.dataset, cfg.model.save_path, {'evaluation': {"result": res, "max_iter": 2000}})
+    #
+    # with open(os.path.join(cfg.model.save_path, 'results.yaml'), 'w') as f:
+    #     yaml.dump({
+    #         'sorted': [int(i) for i in model.select(cfg.model.embedding_dims[0])],
+    #         'selected': [int(i) for i in model.select(cfg.model.select_k)],
+    #         'prob': [float(i) for i in model.get_prob()],
+    #         'test_iter30_10000': {k: float(v) for k, v in res.items()},
+    #     }, f)
 
 
 if __name__ == '__main__':
