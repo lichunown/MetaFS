@@ -55,7 +55,7 @@ class BestSubset(object):
     def _change_data(self, data):
         if isinstance(data, dict):
             return {k: self._change_data(v) for k, v in data.items()}
-        if isinstance(data, list):
+        if isinstance(data, (list, tuple)):
             return [self._change_data(item) for item in data]
         if isinstance(data, np.ndarray) or isinstance(data, np.number):
             return data.tolist()
