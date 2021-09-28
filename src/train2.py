@@ -110,13 +110,14 @@ def main():
                       check_period=1, keep_best=cfg.metafe.keep_best)
     model.save('model_none_fss.pth')
 
-    for top_k_stop in cfg.iters.top_k_p[:-1]:
-        model.feat_step(max_iter=cfg.fss.fss_train_max_iter, subsets_batch_size=512, batch_iter=3, top_k_p=top_k_stop,
-                        no_search_iter=cfg.iters.start_search_iter)
+    while True:
+        res = model.feat_step(max_iter=cfg.iters.fss_train_iter, subsets_batch_size=512, batch_iter=3,
+                        top_k_p=cfg.iters.end_top_k, no_search_iter=cfg.iters.start_search_iter)
         model.search(cfg.iters.search_iter, cfg.search.early_stop_search, final_test_loader)
         model.weight_step(max_iter=cfg.iters.metafe_train_iter, subset_iter=cfg.metafe.subset_batch, check_period=1,
                           keep_best=True)
-        model.save(f'model_{top_k_stop}_fss.pth')
+        if res:
+            break
 
     top_k_stop = cfg.iters.top_k_p[-1]
     model.feat_step(max_iter=cfg.fss.fss_train_max_iter, subsets_batch_size=512, batch_iter=3, top_k_p=top_k_stop)
