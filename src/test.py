@@ -7,7 +7,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 from src.config import config as cfg
-from src.meta_learning.model import FeatureSelection
+from src.meta_learning.metafs1 import FeatureSelection
 from trainer.utils import DatasetShell
 from src.util.utils import DataLoaderSampler
 from torch.utils.data import DataLoader
@@ -54,7 +54,7 @@ def main(args):
     dataset = load_dataset(args.dataset)
     global train_set, valid_set, test_set
     
-    train_set, valid_set, test_set = dataset('train'), dataset('valid'), dataset('test')
+    train_set, valid_set, test_set = dataset('train'), dataset(['valid1', 'valid2']), dataset('test')
 #     valid_set, test_set = valid_set.cut(0.5)
     path = os.path.join(args.path, 'result.yaml') if os.path.isdir(args.path) else args.path
     with open(path, 'r') as f:
