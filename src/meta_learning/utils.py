@@ -27,14 +27,27 @@ def count_subsets(subsets):
 
 
 class BestSubset(object):
-    def __init__(self, subset_cache=1000, score_cache=10):
-        self.data = {}
-        self.true_data = {}
+    def __init__(self):
         self.best_score = -np.inf
         self.best_subset = None
         self.non_appear_times = 0
 
-        self.score_cache = score_cache
+        self.true_data = {}
+
+    def append(self, subset, score):
+        if isinstance(subset, torch.Tensor):
+            subset = subset.detach().cpu().numpy().tolist()
+            subset = tuple(sorted(subset))
+        res = self._update_best_subset(subset, score)
+        return res
+
+    def _update_best_subset(self, subset, scores):
+        self.non_appear_times += 1
+        if scores >= self.best_score:
+            self.non_appear_times = 0
+            self.best_subset = subset
+            self.best_score = scores
+            return self.best_score
 
     def add_true_result(self, subset, result):
         subset = tuple(sorted(list(subset)))
@@ -47,10 +60,6 @@ class BestSubset(object):
         if subset in self.true_data:
             return len(self.true_data[subset])
         return 0
-
-    @property
-    def maintained_subsets(self):
-        return list(self.data.keys())
 
     def _change_data(self, data):
         if isinstance(data, dict):
@@ -67,25 +76,7 @@ class BestSubset(object):
                 'best_score': self.best_score,
                 'best_subset': self.best_subset,
                 'appear_times': self.non_appear_times,
-                'data': self.data,
             }), f)
 
-    def _update_best_subset(self, subset, scores):
-        self.non_appear_times += 1
-        if np.mean(scores) >= self.best_score:
-            self.non_appear_times = 0
-            self.best_subset = subset
-            self.best_score = np.mean(scores)
-            return self.best_score
 
-    def append(self, subset, score):
-        if isinstance(subset, torch.Tensor):
-            subset = subset.detach().cpu().numpy().tolist()
 
-        subset = tuple(sorted(list(subset)))
-        if subset not in self.data:
-            self.data[subset] = deque(maxlen=self.score_cache)
-        self.data[subset].append(score)
-
-        res = self._update_best_subset(subset, self.data[subset])
-        return res

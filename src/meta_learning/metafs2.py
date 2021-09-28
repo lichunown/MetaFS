@@ -78,6 +78,7 @@ class FeatureSelection(object):
             self.weight_early_stop = EarlyStopping(self.metafe, weight_early_stop_patience, weight_early_stop_filter)
 
         self.best_select = BestSubset()
+        self.evaluate_best_select = BestSubset()
 
         self._init_metafe_weights = copy.deepcopy(self.metafe.state_dict())
 
@@ -107,25 +108,25 @@ class FeatureSelection(object):
             select = self.fss.sample_subsets(self.k, 1)[0]
 
         res = self.test_select(select)
-
         self.best_select.append(select, res['f1'])
+
+        eval_res = self.evaluate_select(select)
+        self.evaluate_best_select.append(select, eval_res.f1())
+
         self.log_writer.append(type='search', update=True, counter='search',
                                non_appears=self.best_select.non_appear_times,
-                               best_f1=self.best_select.best_score)
+                               best_f1=self.best_select.best_score,
+                               eval_best_f1=self.evaluate_best_select.best_score,
+                               is_same=(self.evaluate_best_select.best_subset == self.best_select.best_subset))
         return self.best_select.non_appear_times, res
 
     def search_topk(self):
         topk = self.sorted_idx()[:self.k]
-        if topk in self.best_select.maintained_subsets and \
-                len(self.best_select.maintained_subsets[topk]) > self.best_select.score_cache:
-            return
+
         appear_times, metric = self.search_ones(topk)
         self.best_select.append(topk, metric['f1'])
         self.log_writer.append(type='search', update=False, counter='search',
                                **{'f1_topk': metric['f1'], 'loss': metric['loss']})
-
-        if self._search_step_i % 10 == 0:
-            self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
     def search(self, max_iter, early_stop_search=10000, final_test_loader=None):
         # self.search_topk()
@@ -138,7 +139,7 @@ class FeatureSelection(object):
                 self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
                 if final_test_loader is not None:
-                    if self.best_select.true_subset_nums(self.best_select.best_subset) < 10:
+                    if self.best_select.true_subset_nums(self.best_select.best_subset) < 30:
                         final_test_res = self.test_select(self.best_select.best_subset, final_test_loader.dataset)
                         self.best_select.add_true_result(self.best_select.best_subset, final_test_res)
                         self.log_writer.append(type='search', update=False, counter='search',
@@ -211,17 +212,15 @@ class FeatureSelection(object):
 
                 if self._feat_step_i > no_search_iter:
                     self.search_topk()
+                    self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
 
                 test_samples = self.fss.sample_subsets(self.k, 1000)
                 differ_rate = count_subsets(test_samples) / 1000
-                self.log_writer.append('feat_train', update=False, counter='feat', differ_rate=differ_rate)
-                # print('feat_differ_rate:', differ_rate)
-                # if differ_rate < feat_min_err_rate:
-                #     return
-
                 top_k_prob = torch.sum(self.fss.get_prob().sort(descending=True)[0][:self.k])
 
-                self.log_writer.append('feat_train', update=False, counter='feat', top_k_prob=top_k_prob)
+                self.log_writer.append('feat_train', update=False, counter='feat',
+                                       differ_rate=differ_rate, top_k_prob=top_k_prob, feat_step_i=self._feat_step_i)
+
                 if top_k_prob >= top_k_p:
                     self.best_select.save(os.path.join(self.LOG_DIR, 'search_result.yaml'))
                     return True
