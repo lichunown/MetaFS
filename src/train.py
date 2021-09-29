@@ -50,6 +50,9 @@ def load_dataset(dataset: str):
     elif dataset == 'P53':
         from dataloaders.p53 import P53
         return P53
+    elif dataset == 'P53_origin':
+        from dataloaders.p53_origin import P53
+        return P53
     elif dataset == 'QSAR':
         from dataloaders.qsar import QSAR
         return QSAR
@@ -62,9 +65,9 @@ def load_dataset(dataset: str):
 
 def final_test(selected_ids, iter=1, max_epoch=500):
     test_train_dataset = SelectedDataset(train_set, select_ids=selected_ids)
-    test_valid_dataset = SelectedDataset(valid_set, select_ids=selected_ids)
-    test_test_dataset = SelectedDataset(test_set, select_ids=selected_ids)
-    res = ntimes_verification(iter, test_train_dataset, test_valid_dataset, test_test_dataset,
+    test_test_dataset = SelectedDataset(valid_set, select_ids=selected_ids)
+    train, vaild = DatasetShell(test_train_dataset).shuffle().cut(0.8)
+    res = ntimes_verification(iter, train, vaild, test_test_dataset,
                               tuple(cfg.model.test_FCN_layers), 1024, max_epoch)
     return res
 
@@ -81,9 +84,9 @@ def callback(model: FeatureSelection, _callback_i):
 def main():
     init_sys()
     dataset = load_dataset(cfg.dataset)
-    global train_set, valid_set, test_set
+    global train_set, valid_set
 
-    train_set, valid_set, test_set = dataset('train'), dataset(['valid1', 'valid2']), dataset('test')
+    train_set, valid_set = dataset('train'), dataset('valid')  # , dataset('test')
 
     train_loader, valid_loader = DataLoader(train_set, batch_size=cfg.model.sample_batch_size, shuffle=True), \
                                  DataLoader(valid_set, batch_size=cfg.model.sample_batch_size, shuffle=True)

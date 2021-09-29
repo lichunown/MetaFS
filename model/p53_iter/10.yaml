@@ -3,7 +3,7 @@ sys:
   seed: 2
   device: "cuda:0"
 
-dataset: P53
+dataset: P53_origin
 
 model:
   save_path: ../params/p53/origin/iter_10
