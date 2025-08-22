@@ -4,11 +4,13 @@ import numpy as np
 import torch.nn.functional as F
 import os
 from typing import Optional, Type, Callable, Union
-from src.util.tb_log import TBWritter
-from src.util.metric import Metric
-from src.util.utils import EarlyStopping, DataLoaderSampler
-import sys
+# from src.util.tb_log import TBWritter
+# from src.util.metric import Metric
+# from src.util.utils import EarlyStopping, DataLoaderSampler
+# import sys
 import math
+import torch.nn.functional as F
+from einops import einsum
 
 
 class MLP(nn.Sequential):
@@ -142,3 +144,76 @@ class NormalEstimator(nn.Module):
 
         _x = self._mlp(_x)
         return self._loss(_x, y), _x
+
+
+class MetaFirstLayer(nn.Module):
+
+    def __init__(self, max_in_dim, out_dim, k=None, n=None, embedding_dim=None, attn_head=8):
+        super().__init__()
+        self._in_dim = max_in_dim
+        self._out_dim = out_dim
+
+        self._k = k
+        if n is not None:
+            assert n == max_in_dim
+
+        if embedding_dim is None:
+            embedding_dim = out_dim
+        self.embedding_dim = embedding_dim
+
+        self.embedding = nn.Embedding(self._in_dim, self.embedding_dim)
+        self.attn = nn.MultiheadAttention(self.embedding_dim, attn_head, batch_first=True)
+
+        self.trans = None
+        if self.embedding_dim != self._out_dim:
+            self.trans = nn.Linear(self.embedding_dim, self._out_dim)
+
+    def forward(self, x, selects):
+        select_dim_embedding = self.embedding(selects)
+        select_dim_embedding = self.attn(select_dim_embedding, select_dim_embedding, select_dim_embedding)[0]
+        if self.trans is not None:
+            select_dim_embedding = self.trans(select_dim_embedding)
+        return einsum(x, select_dim_embedding, 'b i, b i o -> b o')
+
+
+class MetaLinear2(nn.Module):
+    def __init__(self, in_dim, out_dim, meta_dim, k, n):
+        super(MetaLinear2, self).__init__()
+        self._in_dim = in_dim
+        self._out_dim = out_dim
+        self._meta_dims = meta_dim
+
+        self.embeddings = nn.Embedding(in_dim)
+        self.weight = nn.Parameter(torch.Tensor(meta_dim, in_dim * out_dim))
+        self.bias = nn.Parameter(torch.Tensor(out_dim))
+
+        self.reset_parameters()
+
+    def forward(self, x, selects):
+        h = torch.mean(self.embeddings[selects], 0).reshape(1, -1)
+        _weight = torch.mm(h, self.weight).reshape(self._in_dim, self._out_dim)
+        return torch.mm(x, _weight) + self.bias
+
+    def reset_parameters(self) -> None:
+        nn.init.kaiming_uniform_(self.weight, a=math.sqrt(5))
+        nn.init.kaiming_uniform_(self.embeddings, a=math.sqrt(5))
+        if self.bias is not None:
+            bound = 1 / math.sqrt(self._out_dim)
+            nn.init.uniform_(self.bias, -bound, bound)
+
+
+if __name__ == '__main__':
+    x_all = torch.tensor([[1, 2, 3, 4, 5],
+                          [6, 7, 8, 9, 10],
+                          [1, 2, 3, 4, 5],
+                        ])
+    select = [[1, 2], [2, 3], [2, 1]]
+    selects = torch.tensor(select).long()
+
+    # x = torch.cat([x_i[idxes].reshape(1, -1) for idxes, x_i in zip(select, x_all)]).float()
+    x = torch.gather(x_all, 1, selects).float()
+    model = MetaFirstLayer(5, 3, 2, embedding_dim=32, attn_head=8)
+    self = model
+    y = model(x, selects)
+    assert torch.all(torch.isclose(y[0], y[2]))
+
