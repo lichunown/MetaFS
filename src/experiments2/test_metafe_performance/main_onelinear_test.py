@@ -48,7 +48,7 @@ for select_idx, select_num in enumerate(select_nums):
 
     part_train_dataset, part_valid_dataset, part_test_dataset = RandomDataset(train_dataset, select_num), RandomDataset(valid_dataset, select_num), RandomDataset(test_dataset, select_num)
     meta_linear_model = MetaLinearModel(max_feature_num, 7, nn.CrossEntropyLoss)
-    trainer = L.Trainer(accelerator="cpu", callbacks=[EarlyStopping(monitor="val_loss", mode="min")])
+    trainer = L.Trainer(accelerator="gpu", callbacks=[EarlyStopping(monitor="val_loss", mode="min")])
     trainer.fit(meta_linear_model, DataLoader(part_train_dataset, batch_size=batch_size),
                 DataLoader(part_valid_dataset, batch_size=batch_size))
     trainer.save_checkpoint(os.path.join(save_dir_path, 'meta.ckpt'))

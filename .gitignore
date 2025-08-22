@@ -8,3 +8,5 @@ data/
 param/
 params/
 */log/*
+src/experiments2/test_metafe_performance/lightning_logs/*
+*lightning_logs/*

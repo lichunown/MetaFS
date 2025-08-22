@@ -35,7 +35,7 @@ class LinearModel(L.LightningModule):
             x_hat = self.model(x)
             loss = self.loss(x_hat, y)
         self.log("val_loss", loss)
-        print(loss)
+        # print(loss)
         return loss
 
     def test_step(self, batch, batch_idx):
