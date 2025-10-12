@@ -165,8 +165,10 @@ class MetaFirstLayer(nn.Module):
         self.embedding = nn.Embedding(self._in_dim, self.embedding_dim)
 
         self.attn_list = nn.ModuleList()
+        self.layer_norm_list = nn.ModuleList()
         for _ in range(attn_layers):
             self.attn_list.append(nn.MultiheadAttention(self.embedding_dim, attn_head, batch_first=True))
+            self.layer_norm_list.append(nn.LayerNorm(self.embedding_dim))
 
         self.trans = None
         if self.embedding_dim != self._out_dim:
@@ -176,8 +178,9 @@ class MetaFirstLayer(nn.Module):
         bw = self.base_weights(selects)
 
         change_params = self.embedding(selects)
-        for attn in self.attn_list:
-            change_params = attn(change_params, change_params, change_params)[0]
+        for attn, layer_norm in zip(self.attn_list, self.layer_norm_list):
+            change_params = change_params + attn(change_params, change_params, change_params)[0]
+            change_params = layer_norm(change_params)
         if self.trans is not None:
             change_params = self.trans(change_params)
 
