@@ -148,7 +148,7 @@ class NormalEstimator(nn.Module):
 
 class MetaFirstLayer(nn.Module):
 
-    def __init__(self, max_in_dim, out_dim, k=None, n=None, embedding_dim=None, attn_head=8):
+    def __init__(self, max_in_dim, out_dim, k=None, n=None, embedding_dim=None, attn_head=8, attn_layers=2):
         super().__init__()
         self._in_dim = max_in_dim
         self._out_dim = out_dim
@@ -161,19 +161,27 @@ class MetaFirstLayer(nn.Module):
             embedding_dim = out_dim
         self.embedding_dim = embedding_dim
 
+        self.base_weights = nn.Embedding(self._in_dim, self._out_dim)
         self.embedding = nn.Embedding(self._in_dim, self.embedding_dim)
-        self.attn = nn.MultiheadAttention(self.embedding_dim, attn_head, batch_first=True)
+
+        self.attn_list = nn.ModuleList()
+        for _ in range(attn_layers):
+            self.attn_list.append(nn.MultiheadAttention(self.embedding_dim, attn_head, batch_first=True))
 
         self.trans = None
         if self.embedding_dim != self._out_dim:
             self.trans = nn.Linear(self.embedding_dim, self._out_dim)
 
     def forward(self, x, selects):
-        select_dim_embedding = self.embedding(selects)
-        select_dim_embedding = self.attn(select_dim_embedding, select_dim_embedding, select_dim_embedding)[0]
+        bw = self.base_weights(selects)
+
+        change_params = self.embedding(selects)
+        for attn in self.attn_list:
+            change_params = attn(change_params, change_params, change_params)[0]
         if self.trans is not None:
-            select_dim_embedding = self.trans(select_dim_embedding)
-        return einsum(x, select_dim_embedding, 'b i, b i o -> b o')
+            change_params = self.trans(change_params)
+
+        return einsum(x, change_params + bw, 'b i, b i o -> b o')
 
 
 class MetaLinear2(nn.Module):
